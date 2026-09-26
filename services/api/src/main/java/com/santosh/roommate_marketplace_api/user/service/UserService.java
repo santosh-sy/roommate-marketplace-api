@@ -1,6 +1,9 @@
 package com.santosh.roommate_marketplace_api.user.service;
 
+import com.santosh.roommate_marketplace_api.auth.repository.RefreshTokenRepository;
+import com.santosh.roommate_marketplace_api.common.exception.BadRequestException;
 import com.santosh.roommate_marketplace_api.common.exception.ResourceNotFoundException;
+import com.santosh.roommate_marketplace_api.user.dto.ChangePasswordRequest;
 import com.santosh.roommate_marketplace_api.user.dto.CurrentUserResponse;
 import com.santosh.roommate_marketplace_api.user.dto.PublicUserProfileResponse;
 import com.santosh.roommate_marketplace_api.user.dto.UpdateProfileRequest;
@@ -8,6 +11,7 @@ import com.santosh.roommate_marketplace_api.user.entity.User;
 import com.santosh.roommate_marketplace_api.user.entity.UserProfile;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,9 +19,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder
+    ) {
         this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +71,22 @@ public class UserService {
 
         syncUserProfile(user);
         return CurrentUserResponse.from(user);
+    }
+
+    @Transactional
+    public void changeCurrentUserPassword(String email, ChangePasswordRequest request) {
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new BadRequestException("New password must be different from the current password");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        refreshTokenRepository.deleteAllByUser(user);
     }
 
     @Transactional(readOnly = true)

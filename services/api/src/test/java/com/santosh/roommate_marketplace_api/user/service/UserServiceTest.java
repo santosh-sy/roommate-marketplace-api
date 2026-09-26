@@ -1,6 +1,9 @@
 package com.santosh.roommate_marketplace_api.user.service;
 
+import com.santosh.roommate_marketplace_api.auth.repository.RefreshTokenRepository;
+import com.santosh.roommate_marketplace_api.common.exception.BadRequestException;
 import com.santosh.roommate_marketplace_api.common.exception.ResourceNotFoundException;
+import com.santosh.roommate_marketplace_api.user.dto.ChangePasswordRequest;
 import com.santosh.roommate_marketplace_api.user.dto.CurrentUserResponse;
 import com.santosh.roommate_marketplace_api.user.dto.PublicUserProfileResponse;
 import com.santosh.roommate_marketplace_api.user.dto.UpdateProfileRequest;
@@ -14,18 +17,26 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
 
     @InjectMocks
     private UserService userService;
@@ -73,6 +84,36 @@ class UserServiceTest {
 
         assertThatThrownBy(() -> userService.getCurrentUserByEmail("missing@example.com"))
                 .isInstanceOf(UsernameNotFoundException.class);
+    }
+
+    @Test
+    void changePasswordHashesNewPasswordAndRevokesSessions() {
+        User user = testUser("test@example.com");
+        when(userRepository.findByEmailIgnoreCase("test@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("current-password", "hashed-password")).thenReturn(true);
+        when(passwordEncoder.matches("new-secure-password", "hashed-password")).thenReturn(false);
+        when(passwordEncoder.encode("new-secure-password")).thenReturn("new-hash");
+
+        userService.changeCurrentUserPassword(
+                "test@example.com",
+                new ChangePasswordRequest("current-password", "new-secure-password")
+        );
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hash");
+        verify(refreshTokenRepository).deleteAllByUser(user);
+    }
+
+    @Test
+    void changePasswordRejectsIncorrectCurrentPassword() {
+        User user = testUser("test@example.com");
+        when(userRepository.findByEmailIgnoreCase("test@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong-password", "hashed-password")).thenReturn(false);
+
+        assertThatThrownBy(() -> userService.changeCurrentUserPassword(
+                "test@example.com",
+                new ChangePasswordRequest("wrong-password", "new-secure-password")
+        )).isInstanceOf(BadRequestException.class)
+                .hasMessage("Current password is incorrect");
     }
 
     @Test
