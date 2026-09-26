@@ -372,7 +372,7 @@ function Sidebar({ role, nav, activeTab, onChange }: { role: Role; nav: readonly
 
 function MobileNav({ nav }: { nav: readonly { value: string; label: string; icon: typeof Home }[] }) {
   return (
-    <TabsList className="fixed inset-x-3 bottom-3 z-40 flex h-auto items-center justify-around rounded-2xl border border-white/70 bg-background/88 p-1.5 shadow-[0_14px_50px_rgba(15,23,42,.16)] backdrop-blur-2xl lg:hidden">
+    <TabsList className="fixed inset-x-0 bottom-0 z-40 flex h-auto group-data-[orientation=horizontal]/tabs:h-auto w-full items-center justify-around rounded-none border-x-0 border-b-0 border-t border-white/70 bg-background/95 px-1.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom,0px)_+_0.375rem)] shadow-[0_-14px_50px_rgba(15,23,42,.16)] backdrop-blur-2xl lg:hidden">
       {nav.map((item) => (
         <TabsTrigger key={item.value} value={item.value} className="flex min-h-12 min-w-12 flex-1 flex-col gap-0.5 rounded-xl px-1 text-[11px] after:hidden data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
           <item.icon className="size-[18px]" />{item.label}
