@@ -24,6 +24,10 @@ public class InMemoryRateLimiter implements RateLimiter {
         return bucket.tryConsume();
     }
 
+    void clear() {
+        buckets.clear();
+    }
+
     private static final class TokenBucket {
 
         private final long capacity;

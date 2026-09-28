@@ -7,6 +7,7 @@ import com.santosh.roommate_marketplace_api.user.entity.User;
 import com.santosh.roommate_marketplace_api.user.entity.UserProfile;
 import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -51,15 +52,23 @@ class RateLimitFilterIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private InMemoryRateLimiter rateLimiter;
+
     @MockBean
     private JavaMailSender mailSender;
+
+    @BeforeEach
+    void resetRateLimits() {
+        rateLimiter.clear();
+    }
 
     @Test
     void loginAllowsRequestThenBlocksByIp() throws Exception {
         createUser("limited.login@example.com", "Password123!", true);
 
         mockMvc.perform(post("/api/auth/login")
-                        .header("X-Forwarded-For", "203.0.113.10")
+                        .header("X-Forwarded-For", "198.51.100.88")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

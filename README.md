@@ -129,6 +129,24 @@ sign in with that account. The website uses the API at
 when testing against another API environment. Never commit database passwords,
 JWT secrets, or real user credentials.
 
+## Responsive navigation and settings
+
+Cribby's signed-in workspace keeps the same six destinations on desktop and
+mobile: Overview, Homes, Roommates, Messages, Profile, and Settings. Desktop
+uses a persistent sidebar, while phone-size browsers use a fixed bottom tab
+bar so the full menu remains reachable without horizontal scrolling.
+
+Settings are stored on the current device rather than in the account record:
+
+- Appearance: System, Light, or Dark
+- Language: English, Simplified Chinese, Hindi, Spanish, Arabic, French,
+  Bengali, Portuguese, Russian, or Indonesian
+- Right-to-left document layout is enabled automatically for Arabic
+
+The language setting currently localizes the app shell, navigation, account
+controls, and Settings experience. Housing and profile content remains English
+until its copy is moved into the same translation catalog.
+
 ## Authentication
 
 - Account creation: `POST /api/auth/register`
@@ -141,6 +159,74 @@ The API hashes passwords with BCrypt cost 12, rate-limits registration and
 login, issues short-lived access tokens, rotates refresh tokens, and revokes all
 refresh sessions after a password change. The local web client keeps tokens in
 session storage so they are removed when the browser session closes.
+
+## Security verification report — September 27, 2026
+
+### Result
+
+No known exploitable issue was found in the tested registration, login,
+authenticated-profile, refresh, password-validation, or logout path. This is a
+targeted application review, not a proof that the system has no vulnerabilities.
+The application remains local-only and has not been deployed publicly.
+
+### Checks completed
+
+| Area | Evidence | Result |
+| --- | --- | --- |
+| Authentication lifecycle | Integration test registers a user, confirms the stored password is not plaintext, reads `/api/users/me`, logs out, and verifies the revoked refresh token is rejected | Pass |
+| Password policy | New accounts require at least 12 characters; BCrypt cost remains 12 | Pass |
+| Token handling | Access tokens expire after 15 minutes; refresh tokens are random, stored as hashes, rotated, and revoked on logout | Pass |
+| Login abuse controls | Login and registration are rate-limited; client IP headers are ignored unless a trusted-proxy deployment explicitly enables them | Pass |
+| Browser logout | Live browser logout returned to the sign-in screen and removed `cribby.auth` from session storage | Pass |
+| Backend regression suite | `./gradlew clean test`: 160 tests, 0 failures | Pass |
+| Web quality gates | ESLint and production build completed successfully | Pass |
+| Production web dependencies | `npm audit --omit=dev`: 0 vulnerabilities | Pass |
+| Desktop navigation | 1440x900 check: all six sidebar destinations visible, no horizontal overflow | Pass |
+| iPhone-size navigation | 390x844 emulation: all six bottom tabs inside the viewport, no horizontal overflow | Pass |
+| Preferences | 10 language choices, Spanish live update, Arabic RTL, and both Dark and Light modes verified in-browser | Pass |
+
+### Hardening applied
+
+- Updated Spring Boot to 3.5.16 and Springdoc to 2.8.17.
+- Raised the registration password minimum from 8 to 12 characters while
+  retaining login compatibility for existing accounts.
+- Prevented spoofed `X-Forwarded-For` and `X-Real-IP` values from bypassing
+  rate limits by default. Set `rate-limit.trust-forwarded-headers=true` only
+  behind a proxy that strips and rewrites those headers.
+- Enabled SMTP server-identity checking in the development mail configuration.
+- Added full authentication-lifecycle and forwarded-header rate-limit tests.
+
+### Remaining boundaries before a public launch
+
+- Logout revokes the refresh token immediately, but an already-issued stateless
+  access token can remain valid for up to its 15-minute expiry. A production
+  system needing immediate access-token invalidation should add a token version
+  or denylist.
+- Session storage is appropriate for this local prototype but remains readable
+  by JavaScript running on the page. Before public launch, prefer a backend-for-
+  frontend session using `HttpOnly`, `Secure`, and `SameSite` cookies with CSRF
+  protection and a strict Content Security Policy.
+- The in-memory rate limiter is per API process. A multi-instance deployment
+  should move counters to a shared service such as Redis and configure its
+  trusted proxy boundary.
+- The full development dependency audit reports 13 advisories in the local
+  Vinext/Vite/Cloudflare toolchain. They are excluded from the production audit;
+  the available automated fixes are breaking upgrades and should be tested on a
+  dedicated framework-upgrade branch. Do not expose the development server to
+  untrusted networks.
+- The backend dependency review included the current
+  [Spring Boot releases](https://github.com/spring-projects/spring-boot/releases),
+  the [Springdoc compatibility matrix](https://springdoc.org/v2/faq.html), and
+  Spring advisories for [DPoP](https://spring.io/security/cve-2026-41707/),
+  [WebAuthn sessions](https://spring.io/security/cve-2026-47841/),
+  [AES encryption helpers](https://spring.io/security/cve-2026-47842/), and
+  [untrusted native-query sorting](https://spring.io/security/cve-2026-47834/).
+  Cribby does not configure the affected features, but a repeatable software
+  composition scanner should still be part of every production build.
+- Public deployment still needs managed TLS, HSTS validation, production CORS
+  origins, secret rotation, database backups, monitoring, and a repeatable
+  dependency-scanning workflow. Swagger/OpenAPI should be restricted or
+  disabled outside trusted environments.
 
 ## MVP focus
 

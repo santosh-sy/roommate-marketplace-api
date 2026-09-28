@@ -10,6 +10,7 @@ import java.util.Map;
 public class RateLimitProperties {
 
     private boolean enabled = true;
+    private boolean trustForwardedHeaders = false;
     private Map<String, Limit> policies = defaultPolicies();
 
     public boolean isEnabled() {
@@ -18,6 +19,14 @@ public class RateLimitProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isTrustForwardedHeaders() {
+        return trustForwardedHeaders;
+    }
+
+    public void setTrustForwardedHeaders(boolean trustForwardedHeaders) {
+        this.trustForwardedHeaders = trustForwardedHeaders;
     }
 
     public Map<String, Limit> getPolicies() {

@@ -21,7 +21,7 @@ public record RegisterRequest(
         String email,
 
         @NotBlank
-        @Size(min = 8, max = 72)
+        @Size(min = 12, max = 72)
         String password,
 
         @Pattern(regexp = "^[+0-9 .()-]{7,30}$", message = "must be a valid phone number")

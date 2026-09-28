@@ -4,17 +4,17 @@ import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Bath, BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown,
-  CircleDollarSign, Clock3, Filter, Heart, Home, KeyRound, MapPin,
-  LoaderCircle, LockKeyhole, LogOut, Mail, Menu, MessageCircle,
-  MoreHorizontal, PawPrint, Plus, Search, Send, Settings2, ShieldCheck,
-  Sparkles, UserRound, UsersRound, X,
+  CircleDollarSign, Clock3, Filter, Globe2, Heart, Home, KeyRound, MapPin,
+  LoaderCircle, LockKeyhole, LogOut, Mail, MessageCircle, Monitor,
+  Moon, MoreHorizontal, Palette, PawPrint, Plus, Search, Send, Settings2,
+  ShieldCheck, Sparkles, Sun, UserRound, UsersRound, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle, DialogTrigger,
@@ -38,31 +38,44 @@ import {
   changePassword, getApiBaseUrl, login, logout, register, restoreSession,
   type CribbyUser,
 } from "@/lib/auth";
+import {
+  isLanguageCode, languageDirection, languages, translate,
+  type LanguageCode, type ThemeMode, type TranslationKey,
+} from "@/lib/preferences";
 
 type Role = "student" | "manager";
-type StudentTab = "overview" | "homes" | "roommates" | "messages" | "profile";
-type ManagerTab = "overview" | "properties" | "inquiries" | "profile";
+type StudentTab = "overview" | "homes" | "roommates" | "messages" | "profile" | "settings";
+type ManagerTab = "overview" | "properties" | "inquiries" | "profile" | "settings";
 type AppTab = StudentTab | ManagerTab;
+
+type NavItem = {
+  value: AppTab;
+  labelKey: TranslationKey;
+  mobileLabelKey?: TranslationKey;
+  icon: typeof Home;
+};
 
 type HomeListing = {
   id: number; title: string; place: string; rent: number; fit: number;
   beds: number; baths: number; available: string; pets: boolean;
 };
 
-const studentNav = [
-  { value: "overview", label: "Overview", icon: Home },
-  { value: "homes", label: "Homes", icon: Building2 },
-  { value: "roommates", label: "Roommates", icon: UsersRound },
-  { value: "messages", label: "Messages", icon: MessageCircle },
-  { value: "profile", label: "Profile", icon: UserRound },
-] as const;
+const studentNav: readonly NavItem[] = [
+  { value: "overview", labelKey: "overview", mobileLabelKey: "mobileHome", icon: Home },
+  { value: "homes", labelKey: "homes", mobileLabelKey: "mobileSearch", icon: Building2 },
+  { value: "roommates", labelKey: "roommates", mobileLabelKey: "mobileMates", icon: UsersRound },
+  { value: "messages", labelKey: "messages", mobileLabelKey: "mobileChats", icon: MessageCircle },
+  { value: "profile", labelKey: "profile", icon: UserRound },
+  { value: "settings", labelKey: "settings", icon: Settings2 },
+];
 
-const managerNav = [
-  { value: "overview", label: "Overview", icon: Home },
-  { value: "properties", label: "Properties", icon: Building2 },
-  { value: "inquiries", label: "Inquiries", icon: MessageCircle },
-  { value: "profile", label: "Profile", icon: UserRound },
-] as const;
+const managerNav: readonly NavItem[] = [
+  { value: "overview", labelKey: "overview", mobileLabelKey: "mobileHome", icon: Home },
+  { value: "properties", labelKey: "properties", mobileLabelKey: "mobileUnits", icon: Building2 },
+  { value: "inquiries", labelKey: "inquiries", mobileLabelKey: "mobileLeads", icon: MessageCircle },
+  { value: "profile", labelKey: "profile", icon: UserRound },
+  { value: "settings", labelKey: "settings", icon: Settings2 },
+];
 
 const listings: HomeListing[] = [
   { id: 1, title: "Two-bedroom near South Campus", place: "University District · 8 min to OSU", rent: 1680, fit: 96, beds: 2, baths: 1, available: "Aug 12", pets: true },
@@ -96,6 +109,9 @@ export default function HomePage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [role, setRole] = useState<Role>("student");
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
+  const [language, setLanguage] = useState<LanguageCode>("en");
+  const [theme, setTheme] = useState<ThemeMode>("system");
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [saved, setSaved] = useState<number[]>([2]);
   const [connected, setConnected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -105,7 +121,12 @@ export default function HomePage() {
     { mine: true, text: "Saturday afternoon works for all three of us." },
   ]);
 
-  const nav = role === "student" ? studentNav : managerNav;
+  const t = (key: TranslationKey) => translate(language, key);
+  const nav = (role === "student" ? studentNav : managerNav).map((item) => ({
+    ...item,
+    label: t(item.labelKey),
+    mobileLabel: t(item.mobileLabelKey ?? item.labelKey),
+  }));
   const filteredListings = useMemo(() => listings.filter((home) => {
     const matchesSearch = `${home.title} ${home.place}`.toLowerCase().includes(search.toLowerCase());
     return matchesSearch && home.rent <= maxRent;
@@ -117,6 +138,40 @@ export default function HomePage() {
       setAuthLoading(false);
     });
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const savedLanguage = localStorage.getItem("cribby.language");
+      const savedTheme = localStorage.getItem("cribby.theme");
+      if (savedLanguage && isLanguageCode(savedLanguage)) setLanguage(savedLanguage);
+      if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+      setPreferencesLoaded(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    localStorage.setItem("cribby.language", language);
+    document.documentElement.lang = language;
+    document.documentElement.dir = languageDirection(language);
+  }, [language, preferencesLoaded]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      const resolvedTheme = theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
+      document.documentElement.classList.toggle("light", resolvedTheme === "light");
+      document.documentElement.style.colorScheme = resolvedTheme;
+    };
+    if (preferencesLoaded) localStorage.setItem("cribby.theme", theme);
+    applyTheme();
+    media.addEventListener("change", applyTheme);
+    return () => media.removeEventListener("change", applyTheme);
+  }, [preferencesLoaded, theme]);
 
   function changeRole(nextRole: Role) {
     setRole(nextRole);
@@ -202,10 +257,10 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <Toaster position="top-center" richColors />
-      <Header user={authUser} role={role} onRoleChange={changeRole} onOpenProfile={() => setActiveTab("profile")} onSignOut={signOut} />
+      <Header user={authUser} role={role} t={t} onRoleChange={changeRole} onOpenProfile={() => setActiveTab("profile")} onOpenSettings={() => setActiveTab("settings")} onSignOut={signOut} />
 
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as AppTab)} className="mx-auto max-w-[1440px] gap-0 lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
-        <Sidebar role={role} nav={nav} activeTab={activeTab} onChange={(tab) => setActiveTab(tab)} />
+        <Sidebar role={role} nav={nav} activeTab={activeTab} t={t} onChange={(tab) => setActiveTab(tab)} />
         <section id="main" className="min-w-0 px-4 py-7 pb-28 sm:px-6 sm:py-10 lg:px-10 lg:pb-12 xl:px-14">
           {role === "student" ? (
             <>
@@ -214,6 +269,7 @@ export default function HomePage() {
               <TabsContent value="roommates"><RoommatesView connected={connected} onConnect={toggleConnection} /></TabsContent>
               <TabsContent value="messages"><MessagesView messages={messages} setMessages={setMessages} /></TabsContent>
               <TabsContent value="profile"><ProfileView role={role} user={authUser} onSignedOut={() => setAuthUser(null)} /></TabsContent>
+              <TabsContent value="settings"><SettingsView language={language} theme={theme} t={t} onLanguageChange={setLanguage} onThemeChange={setTheme} /></TabsContent>
             </>
           ) : (
             <>
@@ -221,6 +277,7 @@ export default function HomePage() {
               <TabsContent value="properties"><PropertiesView /></TabsContent>
               <TabsContent value="inquiries"><InquiriesView /></TabsContent>
               <TabsContent value="profile"><ProfileView role={role} user={authUser} onSignedOut={() => setAuthUser(null)} /></TabsContent>
+              <TabsContent value="settings"><SettingsView language={language} theme={theme} t={t} onLanguageChange={setLanguage} onThemeChange={setTheme} /></TabsContent>
             </>
           )}
         </section>
@@ -286,9 +343,9 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) =
   }
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_14%_10%,#e9f1ff_0,transparent_34%),linear-gradient(180deg,#fafcff,#f4f6f9)] px-4 py-8 text-foreground sm:grid sm:place-items-center sm:py-12">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_14%_10%,#e9f1ff_0,transparent_34%),linear-gradient(180deg,#fafcff,#f4f6f9)] px-4 py-8 text-foreground dark:bg-[radial-gradient(circle_at_14%_10%,#14264a_0,transparent_34%),linear-gradient(180deg,#0b0d12,#11151d)] sm:grid sm:place-items-center sm:py-12">
       <Toaster position="top-center" richColors />
-      <section className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/80 bg-white/92 shadow-[0_34px_100px_rgba(15,23,42,.12)] backdrop-blur-xl lg:grid-cols-[.9fr_1.1fr]">
+      <section className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/80 bg-white/92 shadow-[0_34px_100px_rgba(15,23,42,.12)] backdrop-blur-xl dark:border-white/10 dark:bg-card/95 lg:grid-cols-[.9fr_1.1fr]">
         <div className="relative hidden min-h-[680px] overflow-hidden bg-zinc-950 p-10 text-white lg:flex lg:flex-col lg:justify-between">
           <Image src="/images/cribby-columbus-apartment.png" alt="A welcoming apartment near campus" fill priority className="object-cover opacity-60" sizes="420px" />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,15,31,.38),rgba(7,15,31,.92))]" />
@@ -298,7 +355,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) =
         <div className="p-6 sm:p-10 lg:p-12">
           <div className="flex items-center gap-2 lg:hidden"><span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><Home className="size-4.5" /></span><span className="font-semibold">Cribby</span></div>
           <div className="mt-8 lg:mt-0"><p className="text-sm font-medium text-primary">Welcome to Cribby</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.045em]">{mode === "login" ? "Sign in to your account." : "Create your account."}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{mode === "login" ? "Use the email and password registered with Cribby." : "Your email acts as your username. Passwords are hashed by the API before storage."}</p></div>
-          <div className="mt-7 grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label="Authentication mode"><button type="button" role="tab" aria-selected={mode === "login"} onClick={() => { setMode("login"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "login" ? "bg-white text-foreground shadow-sm" : "text-muted-foreground"}`}>Sign in</button><button type="button" role="tab" aria-selected={mode === "register"} onClick={() => { setMode("register"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "register" ? "bg-white text-foreground shadow-sm" : "text-muted-foreground"}`}>Create account</button></div>
+          <div className="mt-7 grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label="Authentication mode"><button type="button" role="tab" aria-selected={mode === "login"} onClick={() => { setMode("login"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Sign in</button><button type="button" role="tab" aria-selected={mode === "register"} onClick={() => { setMode("register"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Create account</button></div>
           {mode === "login" ? <form className="mt-7 space-y-5" onSubmit={submitLogin}><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /><AuthField label="Password" name="password" type="password" autoComplete="current-password" minLength={8} placeholder="Your password" icon={<LockKeyhole />} /><AuthError message={error} /><Button disabled={submitting} className="h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Signing in…</> : "Sign in"}</Button></form> : <form className="mt-7 grid gap-4 sm:grid-cols-2" onSubmit={submitRegistration}><AuthField label="First name" name="firstName" autoComplete="given-name" minLength={2} placeholder="Jordan" /><AuthField label="Last name" name="lastName" autoComplete="family-name" minLength={2} placeholder="Lee" /><div className="sm:col-span-2"><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /></div><div><Label htmlFor="userType">I am a</Label><select id="userType" name="userType" defaultValue="STUDENT" className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><option value="STUDENT">Current student</option><option value="INCOMING_STUDENT">Incoming student</option><option value="ALUMNI">Alumni</option><option value="OTHER">Other</option></select></div><AuthField label="University" name="universityName" autoComplete="organization" placeholder="Ohio State" /><AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={12} placeholder="12+ characters" icon={<LockKeyhole />} /><AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} placeholder="Repeat password" icon={<LockKeyhole />} /><div className="sm:col-span-2"><AuthError message={error} /><Button disabled={submitting} className="mt-1 h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Creating account…</> : "Create account"}</Button></div></form>}
           <div className="mt-7 flex items-start gap-2 rounded-xl border border-border bg-secondary/50 p-3 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" /><span>Connected to the Spring API at <code className="font-medium text-foreground">{getApiBaseUrl()}</code>. Authentication is rate-limited and passwords are BCrypt-hashed by the server.</span></div>
         </div>
@@ -315,7 +372,7 @@ function AuthError({ message }: { message: string }) {
   return <p className={`rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive ${message ? "block" : "hidden"}`} role="alert" aria-live="polite">{message}</p>;
 }
 
-function Header({ user, role, onRoleChange, onOpenProfile, onSignOut }: { user: CribbyUser; role: Role; onRoleChange: (role: Role) => void; onOpenProfile: () => void; onSignOut: () => void }) {
+function Header({ user, role, t, onRoleChange, onOpenProfile, onOpenSettings, onSignOut }: { user: CribbyUser; role: Role; t: (key: TranslationKey) => string; onRoleChange: (role: Role) => void; onOpenProfile: () => void; onOpenSettings: () => void; onSignOut: () => void }) {
   const initials = `${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase();
   return (
     <header className="sticky top-0 z-40 border-b border-white/60 bg-background/78 backdrop-blur-2xl supports-[backdrop-filter]:bg-background/68">
@@ -328,32 +385,32 @@ function Header({ user, role, onRoleChange, onOpenProfile, onSignOut }: { user: 
           <DropdownMenuTrigger asChild>
             <Button variant="secondary" className="ml-auto h-10 rounded-full px-3 sm:ml-4">
               {role === "student" ? <UsersRound /> : <Building2 />}
-              <span className="hidden sm:inline">{role === "student" ? "Student" : "Property manager"}</span>
+              <span className="hidden sm:inline">{role === "student" ? t("student") : t("manager")}</span>
               <ChevronDown className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64 rounded-xl p-2">
-            <DropdownMenuLabel>Switch workspace</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("switchWorkspace")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={role} onValueChange={(value) => onRoleChange(value as Role)}>
-              <DropdownMenuRadioItem value="student" className="rounded-lg py-2.5"><UsersRound /> Student</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="manager" className="rounded-lg py-2.5"><Building2 /> Property manager</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="student" className="rounded-lg py-2.5"><UsersRound /> {t("student")}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="manager" className="rounded-lg py-2.5"><Building2 /> {t("manager")}</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Notifications"><Bell /></Button>
+        <Button variant="ghost" size="icon" className="rounded-full" aria-label={t("notifications")}><Bell /></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><button className="flex min-h-11 items-center gap-2 rounded-full px-1.5 text-sm font-medium hover:bg-secondary" type="button"><Avatar className="size-8"><AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials}</AvatarFallback></Avatar><span className="hidden sm:inline">{user.firstName} {user.lastName}</span><ChevronDown className="size-3.5 text-muted-foreground" /></button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 rounded-xl p-2"><DropdownMenuLabel><span className="block truncate">{user.email}</span></DropdownMenuLabel><DropdownMenuSeparator /><DropdownMenuItem onClick={onOpenProfile}><UserRound />Profile</DropdownMenuItem><DropdownMenuItem onClick={onSignOut}><LogOut />Sign out</DropdownMenuItem></DropdownMenuContent>
+          <DropdownMenuContent align="end" className="w-56 rounded-xl p-2"><DropdownMenuLabel><span className="block truncate">{user.email}</span></DropdownMenuLabel><DropdownMenuSeparator /><DropdownMenuItem onClick={onOpenProfile}><UserRound />{t("profile")}</DropdownMenuItem><DropdownMenuItem onClick={onOpenSettings}><Settings2 />{t("settings")}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem onClick={onSignOut}><LogOut />{t("signOut")}</DropdownMenuItem></DropdownMenuContent>
         </DropdownMenu>
       </div>
     </header>
   );
 }
 
-function Sidebar({ role, nav, activeTab, onChange }: { role: Role; nav: readonly { value: string; label: string; icon: typeof Home }[]; activeTab: AppTab; onChange: (tab: AppTab) => void }) {
+function Sidebar({ role, nav, activeTab, t, onChange }: { role: Role; nav: readonly { value: AppTab; label: string; mobileLabel: string; icon: typeof Home }[]; activeTab: AppTab; t: (key: TranslationKey) => string; onChange: (tab: AppTab) => void }) {
   return (
     <aside className="hidden min-h-[calc(100vh-4rem)] border-r border-border/70 px-5 py-8 lg:block">
-      <p className="px-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{role === "student" ? "Student workspace" : "Manager workspace"}</p>
+      <p className="px-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{role === "student" ? t("studentWorkspace") : t("managerWorkspace")}</p>
       <nav className="mt-4 space-y-1" aria-label="Workspace navigation">
         {nav.map((item) => (
           <button key={item.value} type="button" onClick={() => onChange(item.value as AppTab)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium transition active:scale-[.98] ${activeTab === item.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
@@ -370,12 +427,12 @@ function Sidebar({ role, nav, activeTab, onChange }: { role: Role; nav: readonly
   );
 }
 
-function MobileNav({ nav }: { nav: readonly { value: string; label: string; icon: typeof Home }[] }) {
+function MobileNav({ nav }: { nav: readonly { value: AppTab; label: string; mobileLabel: string; icon: typeof Home }[] }) {
   return (
     <TabsList className="fixed inset-x-0 bottom-0 z-40 flex h-auto group-data-[orientation=horizontal]/tabs:h-auto w-full items-center justify-around rounded-none border-x-0 border-b-0 border-t border-white/70 bg-background/95 px-1.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom,0px)_+_0.375rem)] shadow-[0_-14px_50px_rgba(15,23,42,.16)] backdrop-blur-2xl lg:hidden">
       {nav.map((item) => (
-        <TabsTrigger key={item.value} value={item.value} className="flex min-h-12 min-w-12 flex-1 flex-col gap-0.5 rounded-xl px-1 text-[11px] after:hidden data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-          <item.icon className="size-[18px]" />{item.label}
+        <TabsTrigger key={item.value} value={item.value} aria-label={item.label} className="flex min-h-12 min-w-0 flex-1 flex-col gap-0.5 rounded-xl px-0.5 text-[10px] after:hidden data-[state=active]:bg-primary data-[state=active]:text-primary-foreground sm:min-w-12 sm:px-1 sm:text-[11px]">
+          <item.icon className="size-[18px]" /><span className="max-w-full truncate">{item.mobileLabel}</span>
         </TabsTrigger>
       ))}
     </TabsList>
@@ -498,6 +555,65 @@ function InquiriesView() {
 
 function InquiryCard() {
   return <Card className="mt-5 border-blue-100 bg-[linear-gradient(120deg,#f2f7ff,#fff)] p-6 dark:border-blue-950 dark:bg-none"><div className="flex flex-col gap-5 sm:flex-row sm:items-center"><AvatarGroup>{["JL", "MC", "EB"].map((initials) => <Avatar key={initials} className="size-11"><AvatarFallback>{initials}</AvatarFallback></Avatar>)}</AvatarGroup><div className="flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">Jordan, Maya & Eli</h3><Badge className="bg-emerald-600"><ShieldCheck />Verified group</Badge></div><p className="mt-1 text-sm text-muted-foreground">Interested in Neil Avenue Duplex · $2,400 combined budget · August move-in</p></div><Button variant="outline" className="rounded-full">Message</Button><Button className="rounded-full" onClick={() => toast.success("Tour invitation sent")}>Invite to tour</Button></div></Card>;
+}
+
+function SettingsView({ language, theme, t, onLanguageChange, onThemeChange }: { language: LanguageCode; theme: ThemeMode; t: (key: TranslationKey) => string; onLanguageChange: (language: LanguageCode) => void; onThemeChange: (theme: ThemeMode) => void }) {
+  const themes = [
+    { value: "system" as const, label: t("system"), icon: Monitor },
+    { value: "light" as const, label: t("light"), icon: Sun },
+    { value: "dark" as const, label: t("dark"), icon: Moon },
+  ];
+
+  return (
+    <>
+      <PageHeading eyebrow={t("settingsEyebrow")} title={t("settingsTitle")} copy={t("settingsCopy")} />
+      <div className="mt-8 grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
+        <div className="space-y-5">
+          <Card className="gap-6 border-border/70 p-6 sm:p-8">
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><Palette className="size-5" /></span>
+              <div><h2 className="font-semibold">{t("appearance")}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{t("appearanceCopy")}</p></div>
+            </div>
+            <fieldset>
+              <legend className="text-sm font-medium">{t("theme")}</legend>
+              <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+                {themes.map(({ value, label, icon: Icon }) => (
+                  <button key={value} type="button" aria-pressed={theme === value} onClick={() => onThemeChange(value)} className={`relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-sm font-medium transition active:scale-[.98] ${theme === value ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card hover:bg-secondary"}`}>
+                    <Icon className="size-5" />
+                    <span>{label}</span>
+                    {theme === value && <span className="sr-only">{t("activeChoice")}</span>}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          </Card>
+
+          <Card className="gap-5 border-border/70 p-6 sm:p-8">
+            <div className="flex items-start gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><Globe2 className="size-5" /></span>
+              <div><h2 className="font-semibold">{t("language")}</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{t("languageCopy")}</p></div>
+            </div>
+            <div>
+              <Label htmlFor="app-language">{t("language")}</Label>
+              <select id="app-language" value={language} onChange={(event) => isLanguageCode(event.target.value) && onLanguageChange(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {languages.map((item) => <option key={item.code} value={item.code}>{item.nativeName} — {item.name}</option>)}
+              </select>
+              <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" />{t("preferenceStorage")}</p>
+            </div>
+          </Card>
+        </div>
+
+        <Card className="relative min-h-[340px] overflow-hidden border-border/70 bg-[radial-gradient(circle_at_85%_10%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_42%),var(--card)] p-7 shadow-[0_20px_60px_rgba(15,23,42,.08)] sm:p-9">
+          <Badge variant="outline" className="w-fit bg-background/70 backdrop-blur">{t("preview")}</Badge>
+          <div className="mt-auto max-w-md">
+            <div className="mb-6 flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-primary text-primary-foreground"><Home className="size-5" /></span><span className="text-lg font-semibold tracking-[-.03em]">Cribby</span></div>
+            <h2 className="text-3xl font-semibold tracking-[-.045em] sm:text-4xl">{t("previewTitle")}</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">{t("previewCopy")}</p>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
 }
 
 function ProfileView({ role, user, onSignedOut }: { role: Role; user: CribbyUser; onSignedOut: () => void }) {
