@@ -1,0 +1,159 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../vendor/shadcn-tailwind-4.13.0.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility scrollbar-gutter-stable {
+  scrollbar-gutter: stable;
+}
+
+:root {
+  --background: #f7f8fb;
+  --foreground: #101522;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #0a57d6;
+  --primary-foreground: #fafafa;
+  --secondary: #eef1f7;
+  --secondary-foreground: #182033;
+  --muted: #eef1f7;
+  --muted-foreground: #667085;
+  --accent: #e9eef9;
+  --accent-foreground: #0a3e93;
+  --destructive: #e7000b;
+  --border: #e1e5ec;
+  --input: #d9dee8;
+  --ring: #2874e6;
+  --chart-1: #f54900;
+  --chart-2: #009689;
+  --chart-3: #104e64;
+  --chart-4: #ffb900;
+  --chart-5: #fe9a00;
+  --radius: 1rem;
+  --sidebar: #fafafa;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #171717;
+  --sidebar-primary-foreground: #fafafa;
+  --sidebar-accent: #f5f5f5;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #e5e5e5;
+  --sidebar-ring: #a1a1a1;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+}
+
+:root.dark {
+  --background: #0b0d12;
+  --foreground: #f5f7fb;
+  --card: #151820;
+  --card-foreground: #f5f7fb;
+  --popover: #191c24;
+  --popover-foreground: #f5f7fb;
+  --primary: #7db0ff;
+  --primary-foreground: #07152c;
+  --secondary: #222632;
+  --secondary-foreground: #f5f7fb;
+  --muted: #222632;
+  --muted-foreground: #aab2c2;
+  --accent: #202c42;
+  --accent-foreground: #d8e7ff;
+  --destructive: #ff7478;
+  --border: #ffffff1f;
+  --input: #ffffff2b;
+  --ring: #8bb9ff;
+  --chart-1: #7db0ff;
+  --chart-2: #54d3b0;
+  --chart-3: #ffad66;
+  --chart-4: #c796ff;
+  --chart-5: #ff7b9c;
+  --sidebar: #151820;
+  --sidebar-foreground: #f5f7fb;
+  --sidebar-primary: #7db0ff;
+  --sidebar-primary-foreground: #07152c;
+  --sidebar-accent: #222632;
+  --sidebar-accent-foreground: #f5f7fb;
+  --sidebar-border: #ffffff1f;
+  --sidebar-ring: #8bb9ff;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  min-width: 320px;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+button, a, input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  header, nav {
+    backdrop-filter: none !important;
+    background: var(--background) !important;
+  }
+}
