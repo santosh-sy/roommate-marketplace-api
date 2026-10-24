@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bath, BedDouble, Bell, Building2, CalendarDays, Check, ChevronDown,
   CircleDollarSign, Clock3, Filter, Globe2, Heart, Home, KeyRound, MapPin,
@@ -36,12 +36,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { Toaster } from "@/components/ui/sonner";
 import {
   changePassword, getApiBaseUrl, login, logout, register, restoreSession,
+  validateRegistrationPasswords,
   type CribbyUser,
 } from "@/lib/auth";
 import {
   isLanguageCode, languageDirection, languages, translate,
   type LanguageCode, type ThemeMode, type TranslationKey,
 } from "@/lib/preferences";
+import {
+  isUrlView, readCurrentView, subscribeToHistoryViews, writeViewToHistory,
+  type UrlView,
+} from "@/lib/navigation";
 
 type Role = "student" | "manager";
 type StudentTab = "overview" | "homes" | "roommates" | "messages" | "profile" | "settings";
@@ -107,6 +112,7 @@ type ModelContext = {
 export default function HomePage() {
   const [authUser, setAuthUser] = useState<CribbyUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authRestoreError, setAuthRestoreError] = useState("");
   const [role, setRole] = useState<Role>("student");
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
   const [language, setLanguage] = useState<LanguageCode>("en");
@@ -132,11 +138,30 @@ export default function HomePage() {
     return matchesSearch && home.rent <= maxRent;
   }), [maxRent, search]);
 
+  const navigateToTab = useCallback((tab: AppTab, mode: "push" | "replace" = "push") => {
+    if (isUrlView(tab)) writeViewToHistory(tab, mode);
+    setActiveTab(tab);
+  }, []);
+
+  const loadSession = useCallback(async () => {
+    const result = await restoreSession();
+    if (result.status === "authenticated") setAuthUser(result.auth.user);
+    if (result.status === "anonymous") setAuthUser(null);
+    if (result.status === "recoverable-error") setAuthRestoreError(result.message);
+    setAuthLoading(false);
+  }, []);
+
   useEffect(() => {
-    void restoreSession().then((auth) => {
-      setAuthUser(auth?.user ?? null);
-      setAuthLoading(false);
-    });
+    queueMicrotask(() => void loadSession());
+  }, [loadSession]);
+
+  useEffect(() => {
+    const applyUrlView = (view: UrlView) => {
+      if (view === "homes" || view === "roommates" || view === "messages") setRole("student");
+      setActiveTab(view);
+    };
+    applyUrlView(readCurrentView());
+    return subscribeToHistoryViews(applyUrlView);
   }, []);
 
   useEffect(() => {
@@ -175,7 +200,7 @@ export default function HomePage() {
 
   function changeRole(nextRole: Role) {
     setRole(nextRole);
-    setActiveTab("overview");
+    navigateToTab("overview");
     toast.success(nextRole === "student" ? "Student workspace opened" : "Property manager workspace opened");
   }
 
@@ -204,7 +229,7 @@ export default function HomePage() {
         execute(input) {
           const query = typeof input.query === "string" ? input.query : "";
           const limit = typeof input.maxRent === "number" ? input.maxRent : maxRent;
-          setRole("student"); setActiveTab("homes"); setSearch(query); setMaxRent(limit);
+          setRole("student"); navigateToTab("homes"); setSearch(query); setMaxRent(limit);
           const results = listings.filter((home) => `${home.title} ${home.place}`.toLowerCase().includes(query.toLowerCase()) && home.rent <= limit);
           return { count: results.length, homes: results.map(({ id, title, rent, fit }) => ({ id, title, rent, fit })) };
         },
@@ -217,7 +242,7 @@ export default function HomePage() {
         annotations: { readOnlyHint: true, untrustedContentHint: false },
         execute(input) {
           const next = input.role === "manager" ? "manager" : "student";
-          setRole(next); setActiveTab("overview");
+          setRole(next); navigateToTab("overview");
           return { role: next, tab: "overview" };
         },
       }, { signal: lifecycle.signal });
@@ -238,10 +263,14 @@ export default function HomePage() {
     };
     void register().catch(() => undefined);
     return () => lifecycle.abort();
-  }, [authUser, maxRent]);
+  }, [authUser, maxRent, navigateToTab]);
 
-  if (authLoading) {
-    return <LoadingScreen />;
+  if (authLoading || authRestoreError) {
+    return <LoadingScreen error={authRestoreError} onRetry={() => {
+      setAuthLoading(true);
+      setAuthRestoreError("");
+      void loadSession();
+    }} />;
   }
 
   if (!authUser) {
@@ -251,20 +280,20 @@ export default function HomePage() {
   async function signOut() {
     await logout();
     setAuthUser(null);
-    setActiveTab("overview");
+    navigateToTab("overview", "replace");
   }
 
   return (
     <main className="min-h-screen bg-background text-foreground">
       <Toaster position="top-center" richColors />
-      <Header user={authUser} role={role} t={t} onRoleChange={changeRole} onOpenProfile={() => setActiveTab("profile")} onOpenSettings={() => setActiveTab("settings")} onSignOut={signOut} />
+      <Header user={authUser} role={role} t={t} onRoleChange={changeRole} onOpenProfile={() => navigateToTab("profile")} onOpenSettings={() => navigateToTab("settings")} onSignOut={signOut} />
 
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as AppTab)} className="mx-auto max-w-[1440px] gap-0 lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
-        <Sidebar role={role} nav={nav} activeTab={activeTab} t={t} onChange={(tab) => setActiveTab(tab)} />
+      <Tabs value={activeTab} onValueChange={(value) => navigateToTab(value as AppTab)} className="mx-auto max-w-[1440px] gap-0 lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
+        <Sidebar role={role} nav={nav} activeTab={activeTab} t={t} onChange={navigateToTab} />
         <section id="main" className="min-w-0 px-4 py-7 pb-28 sm:px-6 sm:py-10 lg:px-10 lg:pb-12 xl:px-14">
           {role === "student" ? (
             <>
-              <TabsContent value="overview"><StudentOverview firstName={authUser.firstName} onNavigate={(tab) => setActiveTab(tab)} saved={saved} onSave={toggleSaved} /></TabsContent>
+              <TabsContent value="overview"><StudentOverview firstName={authUser.firstName} onNavigate={navigateToTab} saved={saved} onSave={toggleSaved} /></TabsContent>
               <TabsContent value="homes"><HomesView listings={filteredListings} search={search} setSearch={setSearch} maxRent={maxRent} setMaxRent={setMaxRent} saved={saved} onSave={toggleSaved} /></TabsContent>
               <TabsContent value="roommates"><RoommatesView connected={connected} onConnect={toggleConnection} /></TabsContent>
               <TabsContent value="messages"><MessagesView messages={messages} setMessages={setMessages} /></TabsContent>
@@ -273,7 +302,7 @@ export default function HomePage() {
             </>
           ) : (
             <>
-              <TabsContent value="overview"><ManagerOverview firstName={authUser.firstName} onNavigate={(tab) => setActiveTab(tab)} /></TabsContent>
+              <TabsContent value="overview"><ManagerOverview firstName={authUser.firstName} onNavigate={navigateToTab} /></TabsContent>
               <TabsContent value="properties"><PropertiesView /></TabsContent>
               <TabsContent value="inquiries"><InquiriesView /></TabsContent>
               <TabsContent value="profile"><ProfileView role={role} user={authUser} onSignedOut={() => setAuthUser(null)} /></TabsContent>
@@ -287,8 +316,8 @@ export default function HomePage() {
   );
 }
 
-function LoadingScreen() {
-  return <main className="grid min-h-screen place-items-center bg-background"><div className="flex items-center gap-3 text-sm font-medium text-muted-foreground"><LoaderCircle className="size-5 animate-spin text-primary" />Opening Cribby securely…</div></main>;
+function LoadingScreen({ error, onRetry }: { error?: string; onRetry?: () => void }) {
+  return <main className="grid min-h-screen place-items-center bg-background px-4"><div className="max-w-md text-center">{error ? <><ShieldCheck className="mx-auto size-7 text-primary" /><h1 className="mt-4 text-lg font-semibold">We could not restore your session.</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">{error}</p><Button className="mt-5 rounded-full" onClick={onRetry}>Try again</Button></> : <div className="flex items-center gap-3 text-sm font-medium text-muted-foreground"><LoaderCircle className="size-5 animate-spin text-primary" />Opening Cribby securely…</div>}</div></main>;
 }
 
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) => void }) {
@@ -318,8 +347,9 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) =
     setError("");
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password"));
-    if (password !== String(data.get("confirmPassword"))) {
-      setError("Passwords do not match.");
+    const validationError = validateRegistrationPasswords(password, String(data.get("confirmPassword")));
+    if (validationError) {
+      setError(validationError);
       setSubmitting(false);
       return;
     }

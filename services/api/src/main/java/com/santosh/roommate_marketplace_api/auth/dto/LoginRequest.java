@@ -14,4 +14,8 @@ public record LoginRequest(
         @Size(min = 8, max = 72)
         String password
 ) {
+    @Override
+    public String toString() {
+        return "LoginRequest[email=" + email + ", password=[REDACTED]]";
+    }
 }

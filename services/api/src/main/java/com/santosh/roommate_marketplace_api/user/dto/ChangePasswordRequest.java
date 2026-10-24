@@ -12,4 +12,8 @@ public record ChangePasswordRequest(
         @Size(min = 12, max = 72)
         String newPassword
 ) {
+    @Override
+    public String toString() {
+        return "ChangePasswordRequest[currentPassword=[REDACTED], newPassword=[REDACTED]]";
+    }
 }

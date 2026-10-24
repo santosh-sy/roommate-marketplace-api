@@ -39,4 +39,17 @@ public record RegisterRequest(
 
         UserType userType
 ) {
+    @Override
+    public String toString() {
+        return "RegisterRequest[firstName=" + firstName
+                + ", lastName=" + lastName
+                + ", email=" + email
+                + ", password=[REDACTED]"
+                + ", phoneNumber=" + phoneNumber
+                + ", universityName=" + universityName
+                + ", bio=" + bio
+                + ", gender=" + gender
+                + ", userType=" + userType
+                + "]";
+    }
 }

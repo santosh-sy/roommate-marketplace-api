@@ -6,4 +6,8 @@ public record RefreshTokenRequest(
         @NotBlank(message = "refreshToken is required")
         String refreshToken
 ) {
+    @Override
+    public String toString() {
+        return "RefreshTokenRequest[refreshToken=[REDACTED]]";
+    }
 }

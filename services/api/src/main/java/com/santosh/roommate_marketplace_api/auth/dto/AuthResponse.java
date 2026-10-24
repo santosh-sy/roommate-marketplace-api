@@ -18,4 +18,15 @@ public record AuthResponse(
     public String token() {
         return accessToken;
     }
+
+    @Override
+    public String toString() {
+        return "AuthResponse[accessToken=[REDACTED], refreshToken=[REDACTED], tokenType="
+                + tokenType
+                + ", accessTokenExpiresIn="
+                + accessTokenExpiresIn
+                + ", user="
+                + user
+                + "]";
+    }
 }
