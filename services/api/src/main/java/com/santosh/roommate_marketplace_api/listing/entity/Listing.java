@@ -5,6 +5,8 @@ import com.santosh.roommate_marketplace_api.common.entity.BaseEntity;
 import com.santosh.roommate_marketplace_api.user.entity.User;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,7 +19,9 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "listings")
@@ -48,8 +52,83 @@ public class Listing extends BaseEntity {
     @Column(name = "utilities_included", nullable = false)
     private boolean utilitiesIncluded = false;
 
+    @Column(name = "security_deposit", precision = 10, scale = 2)
+    private BigDecimal securityDeposit;
+
+    @Column(name = "estimated_monthly_utilities", precision = 10, scale = 2)
+    private BigDecimal estimatedMonthlyUtilities;
+
+    @Column(name = "additional_fees", precision = 10, scale = 2)
+    private BigDecimal additionalFees;
+
+    @Column(name = "additional_fees_description", length = 1000)
+    private String additionalFeesDescription;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "property_type", length = 30)
+    private PropertyType propertyType;
+
+    @Column(name = "total_bedrooms")
+    private Integer totalBedrooms;
+
+    @Column(name = "bedrooms_available")
+    private Integer bedroomsAvailable;
+
+    @Column(name = "total_bathrooms", precision = 3, scale = 1)
+    private BigDecimal totalBathrooms;
+
+    @Column(name = "property_square_feet")
+    private Integer propertySquareFeet;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "furnished_status", length = 30)
+    private FurnishedStatus furnishedStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "bathroom_type", length = 20)
+    private BathroomType bathroomType;
+
+    @Column(name = "room_square_feet")
+    private Integer roomSquareFeet;
+
     @Column(name = "available_from")
     private LocalDate availableFrom;
+
+    @Column(name = "minimum_lease_months")
+    private Integer minimumLeaseMonths;
+
+    @Column(name = "maximum_lease_months")
+    private Integer maximumLeaseMonths;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lease_flexibility", length = 30)
+    private LeaseFlexibility leaseFlexibility;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "parking_type", length = 30)
+    private ParkingType parkingType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "laundry_type", length = 30)
+    private LaundryType laundryType;
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "listing_amenities", joinColumns = @JoinColumn(name = "listing_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "amenity", nullable = false, length = 40)
+    private Set<Amenity> amenities = new HashSet<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pet_policy", length = 30)
+    private PetPolicy petPolicy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "smoking_policy", length = 30)
+    private SmokingPolicy smokingPolicy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "guest_policy", length = 30)
+    private GuestPolicy guestPolicy;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "room_type", nullable = false, length = 30)
@@ -134,6 +213,31 @@ public class Listing extends BaseEntity {
         this.utilitiesIncluded = utilitiesIncluded;
     }
 
+    public BigDecimal getSecurityDeposit() { return securityDeposit; }
+    public void setSecurityDeposit(BigDecimal securityDeposit) { this.securityDeposit = securityDeposit; }
+    public BigDecimal getEstimatedMonthlyUtilities() { return estimatedMonthlyUtilities; }
+    public void setEstimatedMonthlyUtilities(BigDecimal value) { this.estimatedMonthlyUtilities = value; }
+    public BigDecimal getAdditionalFees() { return additionalFees; }
+    public void setAdditionalFees(BigDecimal additionalFees) { this.additionalFees = additionalFees; }
+    public String getAdditionalFeesDescription() { return additionalFeesDescription; }
+    public void setAdditionalFeesDescription(String value) { this.additionalFeesDescription = value; }
+    public PropertyType getPropertyType() { return propertyType; }
+    public void setPropertyType(PropertyType propertyType) { this.propertyType = propertyType; }
+    public Integer getTotalBedrooms() { return totalBedrooms; }
+    public void setTotalBedrooms(Integer totalBedrooms) { this.totalBedrooms = totalBedrooms; }
+    public Integer getBedroomsAvailable() { return bedroomsAvailable; }
+    public void setBedroomsAvailable(Integer bedroomsAvailable) { this.bedroomsAvailable = bedroomsAvailable; }
+    public BigDecimal getTotalBathrooms() { return totalBathrooms; }
+    public void setTotalBathrooms(BigDecimal totalBathrooms) { this.totalBathrooms = totalBathrooms; }
+    public Integer getPropertySquareFeet() { return propertySquareFeet; }
+    public void setPropertySquareFeet(Integer propertySquareFeet) { this.propertySquareFeet = propertySquareFeet; }
+    public FurnishedStatus getFurnishedStatus() { return furnishedStatus; }
+    public void setFurnishedStatus(FurnishedStatus furnishedStatus) { this.furnishedStatus = furnishedStatus; }
+    public BathroomType getBathroomType() { return bathroomType; }
+    public void setBathroomType(BathroomType bathroomType) { this.bathroomType = bathroomType; }
+    public Integer getRoomSquareFeet() { return roomSquareFeet; }
+    public void setRoomSquareFeet(Integer roomSquareFeet) { this.roomSquareFeet = roomSquareFeet; }
+
     public LocalDate getAvailableFrom() {
         return availableFrom;
     }
@@ -141,6 +245,28 @@ public class Listing extends BaseEntity {
     public void setAvailableFrom(LocalDate availableFrom) {
         this.availableFrom = availableFrom;
     }
+
+    public Integer getMinimumLeaseMonths() { return minimumLeaseMonths; }
+    public void setMinimumLeaseMonths(Integer value) { this.minimumLeaseMonths = value; }
+    public Integer getMaximumLeaseMonths() { return maximumLeaseMonths; }
+    public void setMaximumLeaseMonths(Integer value) { this.maximumLeaseMonths = value; }
+    public LeaseFlexibility getLeaseFlexibility() { return leaseFlexibility; }
+    public void setLeaseFlexibility(LeaseFlexibility value) { this.leaseFlexibility = value; }
+    public ParkingType getParkingType() { return parkingType; }
+    public void setParkingType(ParkingType value) { this.parkingType = value; }
+    public LaundryType getLaundryType() { return laundryType; }
+    public void setLaundryType(LaundryType value) { this.laundryType = value; }
+    public Set<Amenity> getAmenities() { return amenities; }
+    public void setAmenities(Set<Amenity> amenities) {
+        this.amenities.clear();
+        if (amenities != null) this.amenities.addAll(amenities);
+    }
+    public PetPolicy getPetPolicy() { return petPolicy; }
+    public void setPetPolicy(PetPolicy value) { this.petPolicy = value; }
+    public SmokingPolicy getSmokingPolicy() { return smokingPolicy; }
+    public void setSmokingPolicy(SmokingPolicy value) { this.smokingPolicy = value; }
+    public GuestPolicy getGuestPolicy() { return guestPolicy; }
+    public void setGuestPolicy(GuestPolicy value) { this.guestPolicy = value; }
 
     public RoomType getRoomType() {
         return roomType;

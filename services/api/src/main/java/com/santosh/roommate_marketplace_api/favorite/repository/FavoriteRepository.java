@@ -12,4 +12,6 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
     Optional<Favorite> findByUserIdAndListingId(Long userId, Long listingId);
 
     List<Favorite> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    void deleteAllByListingId(Long listingId);
 }

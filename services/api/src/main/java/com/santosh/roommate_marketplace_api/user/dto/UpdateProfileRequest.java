@@ -11,7 +11,7 @@ public record UpdateProfileRequest(
         @Size(min = 2, max = 100)
         String lastName,
 
-        @Pattern(regexp = "^[+0-9 .()-]{7,30}$", message = "must be a valid phone number")
+        @Pattern(regexp = "^$|^[+0-9 .()-]{7,30}$", message = "must be a valid phone number")
         @Size(max = 30)
         String phoneNumber,
 

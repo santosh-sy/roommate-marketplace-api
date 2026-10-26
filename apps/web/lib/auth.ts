@@ -9,6 +9,9 @@ export type CribbyUser = {
   profilePhotoUrl?: string | null;
   bio?: string | null;
   gender?: string | null;
+  verificationBadges: Array<
+    "EMAIL_VERIFIED" | "STUDENT_VERIFIED" | "ALUMNI_VERIFIED" | "PHONE_VERIFIED" | "ID_VERIFIED"
+  >;
 };
 
 export type AuthResponse = {
@@ -49,6 +52,7 @@ export class NetworkError extends Error {
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const SESSION_KEY = "cribby.auth";
+const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 
 type RefreshOperation = { epoch: number; promise: Promise<AuthResponse> };
 
@@ -81,11 +85,24 @@ function invalidateSession() {
 }
 
 async function fetchResponse(path: string, options: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const abortFromCaller = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) abortFromCaller();
+  else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, DEFAULT_REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(`${API_BASE_URL}${path}`, options);
+    return await fetch(`${API_BASE_URL}${path}`, { ...options, signal: controller.signal });
   } catch (error) {
     if (error instanceof NetworkError) throw error;
+    if (timedOut) throw new NetworkError("The API took too long to respond. Please try again.");
     throw new NetworkError();
+  } finally {
+    window.clearTimeout(timeout);
+    options.signal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
@@ -103,7 +120,7 @@ function jsonHeaders(headers?: HeadersInit) {
   return { Accept: "application/json", "Content-Type": "application/json", ...headers };
 }
 
-async function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetchResponse(path, { ...options, headers: jsonHeaders(options.headers) });
   return parseResponse<T>(response);
 }
@@ -140,7 +157,7 @@ async function refreshSession(session: AuthResponse, epoch: number): Promise<Aut
   }
 }
 
-async function authenticatedRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function authenticatedRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const session = readSession();
   if (!session) throw new ApiError("Your session has expired. Please sign in again.", 401);
   const epoch = sessionEpoch;
@@ -152,7 +169,9 @@ async function authenticatedRequest<T>(path: string, options: RequestInit = {}):
   let response = await send(session.accessToken);
   if (response.status !== 401) {
     if (sessionEpoch !== epoch) throw new ApiError("Your session has ended. Please sign in again.", 401);
-    return parseResponse<T>(response);
+    const result = await parseResponse<T>(response);
+    if (sessionEpoch !== epoch) throw new ApiError("Your session has ended. Please sign in again.", 401);
+    return result;
   }
 
   const refreshed = await refreshSession(session, epoch);
@@ -162,7 +181,16 @@ async function authenticatedRequest<T>(path: string, options: RequestInit = {}):
     if (sessionEpoch === epoch) invalidateSession();
     throw await errorFromResponse(response);
   }
-  return parseResponse<T>(response);
+  const result = await parseResponse<T>(response);
+  if (sessionEpoch !== epoch) throw new ApiError("Your session has ended. Please sign in again.", 401);
+  return result;
+}
+
+export function synchronizeSessionUser(user: CribbyUser) {
+  const session = readSession();
+  if (!session) return false;
+  saveSession({ ...session, user });
+  return true;
 }
 
 export async function login(email: string, password: string) {
@@ -195,6 +223,9 @@ export async function restoreSession(): Promise<SessionRestoreResult> {
     return { status: "authenticated", auth: restored };
   } catch (error) {
     if (error instanceof NetworkError) return { status: "recoverable-error", message: error.message };
+    if (error instanceof ApiError && (error.status === 429 || error.status >= 500)) {
+      return { status: "recoverable-error", message: error.message };
+    }
     return { status: "anonymous" };
   }
 }

@@ -1,11 +1,12 @@
 # Cribby
 
-Cribby is a student-housing marketplace that connects three steps normally split across separate products: finding compatible roommates, forming a household, and finding a home the group can afford together.
+Cribby is currently a web-only student-housing marketplace. Its supported MVP
+is account/profile management plus public and owner listing workflows.
 
 ## Monorepo
 
-- `apps/web` - responsive web workspace for students and property managers
-- `apps/mobile` - existing Expo mobile application, preserved as a starting point
+- `apps/web` - supported responsive web client
+- `apps/mobile` - legacy prototype retained in the repository; not a supported client
 - `services/api` - existing Spring Boot API with authentication, listings, favorites, messages, verification, and moderation
 - `docs/research.md` - product and market research that shaped the MVP
 
@@ -75,9 +76,13 @@ Postgres.app defaults to password-free trust authentication for local
 connections. Keep it bound to localhost; do not use this development
 configuration for a network-accessible or production database.
 
-### Create the local database
+### Initialize a fresh local database
 
-From the repository root, run the checked-in, re-runnable database scripts:
+Use these scripts only for a new empty local database. Do not rerun bootstrap
+SQL against an existing database. For an existing database, take a verified
+backup, confirm `current_database()`, review the applicable script under
+`services/api/src/main/resources/db/manual-migrations`, and execute it with an
+explicit database guard.
 
 ```bash
 psql -d postgres -v ON_ERROR_STOP=1 -f services/api/scripts/create-local-database.sql
@@ -98,12 +103,19 @@ pg_isready -h localhost -p 5432
 Then start the API:
 
 ```bash
+export SPRING_PROFILES_ACTIVE="dev"
+export DATABASE_URL="jdbc:postgresql://localhost:5432/roommate_marketplace"
 export DATABASE_USERNAME="$(whoami)"
 export DATABASE_PASSWORD=""
+export JPA_DDL_AUTO="validate"
+export JPA_SHOW_SQL="false"
 export JWT_SECRET="$(openssl rand -base64 48)"
 cd services/api
 ./gradlew bootRun
 ```
+
+The development profile is never selected implicitly. Hibernate validates the
+already initialized/migrated schema and does not create or update it.
 
 The Gradle wrapper downloads the required Gradle version and starts the API at
 `http://localhost:8080`. Check it from another terminal with:
@@ -131,8 +143,9 @@ JWT secrets, or real user credentials.
 
 ## Responsive navigation and settings
 
-Cribby's signed-in workspace keeps the same six destinations on desktop and
-mobile: Overview, Homes, Roommates, Messages, Profile, and Settings. Desktop
+Cribby's signed-in workspace keeps the same destinations on desktop and
+mobile-width browsers: Overview, Homes, Roommates, Messages, Properties,
+Profile, and Settings. Desktop
 uses a persistent sidebar, while phone-size browsers use a fixed bottom tab
 bar so the full menu remains reachable without horizontal scrolling.
 
@@ -157,8 +170,19 @@ until its copy is moved into the same translation catalog.
 
 The API hashes passwords with BCrypt cost 12, rate-limits registration and
 login, issues short-lived access tokens, rotates refresh tokens, and revokes all
-refresh sessions after a password change. The local web client keeps tokens in
-session storage so they are removed when the browser session closes.
+refresh sessions after a password change. The web client refreshes once after
+an authenticated 401, coordinates concurrent refreshes, bounds requests to ten
+seconds, and preserves a retryable session during temporary outages. Logout
+clears local UI immediately and performs bounded server revocation. Tokens stay
+tab-scoped in `sessionStorage`; a new independent tab is signed out.
+
+Profiles and public/owner listings are persisted through the API. Roommate
+matching, household groups, messaging, connections, inquiries, and tours are
+not implemented in the supported web MVP and are disabled or labeled as sample
+content rather than reporting success.
+
+Swagger/OpenAPI is disabled by default and enabled only when the explicit
+`dev` Spring profile is selected.
 
 ## Security verification report — September 27, 2026
 

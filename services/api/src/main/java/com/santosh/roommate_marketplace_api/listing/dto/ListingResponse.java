@@ -1,13 +1,11 @@
 package com.santosh.roommate_marketplace_api.listing.dto;
 
-import com.santosh.roommate_marketplace_api.listing.entity.GenderPreference;
-import com.santosh.roommate_marketplace_api.listing.entity.Listing;
-import com.santosh.roommate_marketplace_api.listing.entity.ListingStatus;
-import com.santosh.roommate_marketplace_api.listing.entity.RoomType;
+import com.santosh.roommate_marketplace_api.listing.entity.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 public record ListingResponse(
         Long id,
@@ -20,10 +18,32 @@ public record ListingResponse(
         String universityName,
         BigDecimal monthlyRent,
         boolean utilitiesIncluded,
+        BigDecimal securityDeposit,
+        BigDecimal estimatedMonthlyUtilities,
+        BigDecimal additionalFees,
+        String additionalFeesDescription,
+        PropertyType propertyType,
+        Integer totalBedrooms,
+        Integer bedroomsAvailable,
+        BigDecimal totalBathrooms,
+        Integer propertySquareFeet,
+        FurnishedStatus furnishedStatus,
+        BathroomType bathroomType,
+        Integer roomSquareFeet,
         LocalDate availableFrom,
+        Integer minimumLeaseMonths,
+        Integer maximumLeaseMonths,
+        LeaseFlexibility leaseFlexibility,
+        ParkingType parkingType,
+        LaundryType laundryType,
+        Set<Amenity> amenities,
+        PetPolicy petPolicy,
+        SmokingPolicy smokingPolicy,
+        GuestPolicy guestPolicy,
         RoomType roomType,
         GenderPreference genderPreference,
         ListingStatus status,
+        ListingOwnerSummary listedBy,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -39,10 +59,32 @@ public record ListingResponse(
                 listing.getUniversityName(),
                 listing.getMonthlyRent(),
                 listing.isUtilitiesIncluded(),
+                listing.getSecurityDeposit(),
+                listing.getEstimatedMonthlyUtilities(),
+                listing.getAdditionalFees(),
+                listing.getAdditionalFeesDescription(),
+                listing.getPropertyType(),
+                listing.getTotalBedrooms(),
+                listing.getBedroomsAvailable(),
+                listing.getTotalBathrooms(),
+                listing.getPropertySquareFeet(),
+                listing.getFurnishedStatus(),
+                listing.getBathroomType(),
+                listing.getRoomSquareFeet(),
                 listing.getAvailableFrom(),
+                listing.getMinimumLeaseMonths(),
+                listing.getMaximumLeaseMonths(),
+                listing.getLeaseFlexibility(),
+                listing.getParkingType(),
+                listing.getLaundryType(),
+                Set.copyOf(listing.getAmenities()),
+                listing.getPetPolicy(),
+                listing.getSmokingPolicy(),
+                listing.getGuestPolicy(),
                 listing.getRoomType(),
                 listing.getGenderPreference(),
                 listing.getStatus(),
+                ListingOwnerSummary.from(listing.getOwner()),
                 listing.getCreatedAt(),
                 listing.getUpdatedAt()
         );

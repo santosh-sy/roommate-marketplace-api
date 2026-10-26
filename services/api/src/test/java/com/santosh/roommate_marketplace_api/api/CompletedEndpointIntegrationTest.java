@@ -315,6 +315,28 @@ class CompletedEndpointIntegrationTest {
     }
 
     @Test
+    void updateProfileCanPersistentlyClearPhoneNumberWithoutChangingIdentity() throws Exception {
+        User owner = createUser("clear.phone@example.com", "Password123!");
+        owner.setPhoneNumber("+1 555 777 8888");
+        userRepository.save(owner);
+        String token = loginAndExtractToken("clear.phone@example.com", "Password123!");
+
+        mockMvc.perform(put("/api/users/me/profile")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phoneNumber": ""}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phoneNumber").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.firstName").value("Test"));
+
+        User reloaded = userRepository.findByEmailIgnoreCase("clear.phone@example.com").orElseThrow();
+        assertThat(reloaded.getPhoneNumber()).isNull();
+        assertThat(reloaded.getFirstName()).isEqualTo("Test");
+    }
+
+    @Test
     void publicProfileReturnsSafeFieldsOnlyAndIsPublic() throws Exception {
         User user = createUser("public@example.com", "Password123!");
 

@@ -19,6 +19,7 @@ const user: CribbyUser = {
   lastName: "Lee",
   email: "jordan@example.edu",
   userType: "STUDENT",
+  verificationBadges: [],
 };
 
 function auth(accessToken = "access-1", refreshToken = "refresh-1"): AuthResponse {
@@ -161,6 +162,25 @@ describe("session restoration and refresh", () => {
     expect(authTestSupport.getSession()).toEqual(auth());
   });
 
+  it.each([429, 500, 502, 503, 504])("preserves the session for retryable HTTP %s", async (status) => {
+    storeSession();
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ message: "Temporarily unavailable" }, status));
+    await expect(restoreSession()).resolves.toEqual({ status: "recoverable-error", message: "Temporarily unavailable" });
+    expect(authTestSupport.getSession()).toEqual(auth());
+  });
+
+  it("times out a hanging request", async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetch).mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }));
+    const request = login("jordan@example.edu", "long-enough-password");
+    const rejection = expect(request).rejects.toMatchObject({ name: "NetworkError", message: "The API took too long to respond. Please try again." });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await rejection;
+    vi.useRealTimers();
+  });
+
   it("invalidates the session after the retried request also returns 401", async () => {
     storeSession();
     vi.mocked(fetch)
@@ -175,6 +195,19 @@ describe("session restoration and refresh", () => {
 });
 
 describe("logout and password changes", () => {
+  it("clears locally immediately and bounds a hanging revocation request", async () => {
+    vi.useFakeTimers();
+    storeSession();
+    vi.mocked(fetch).mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }));
+    const signingOut = logout();
+    expect(authTestSupport.getSession()).toBeNull();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(signingOut).resolves.toBeUndefined();
+    vi.useRealTimers();
+  });
+
   it("clears local state and attempts refresh-token revocation", async () => {
     storeSession();
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(null, 204));

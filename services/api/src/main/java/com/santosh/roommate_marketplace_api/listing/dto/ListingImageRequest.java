@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 public record ListingImageRequest(
         @NotBlank
         @Size(max = 500)
-        @Pattern(regexp = "^https?://.+", message = "must start with http:// or https://")
+        @Pattern(regexp = "^https://.+", message = "must start with https://")
         String imageUrl,
 
         @Min(0)

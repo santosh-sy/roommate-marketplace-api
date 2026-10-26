@@ -43,7 +43,15 @@ public class ListingImageController {
 
     @GetMapping
     public List<ListingImageResponse> getImages(@PathVariable Long listingId) {
-        return listingImageService.getImages(listingId);
+        return listingImageService.getPublicImages(listingId);
+    }
+
+    @GetMapping("/me")
+    public List<ListingImageResponse> getMyImages(
+            @PathVariable Long listingId,
+            Authentication authentication
+    ) {
+        return listingImageService.getOwnerImages(listingId, authentication.getName());
     }
 
     @DeleteMapping("/{imageId}")

@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("view query parsing", () => {
-  it.each(["overview", "homes", "roommates", "messages", "profile", "settings"] as const)(
+  it.each(["overview", "homes", "properties", "roommates", "messages", "profile", "settings"] as const)(
     "accepts the supported %s view",
     (view) => expect(parseView(`?view=${view}`)).toBe(view),
   );
@@ -21,15 +21,21 @@ describe("view query parsing", () => {
   it("falls back to overview for missing, empty, manager-only, or unknown views", () => {
     expect(parseView("")).toBe("overview");
     expect(parseView("?view=")).toBe("overview");
-    expect(parseView("?view=properties")).toBe("overview");
+    expect(parseView("?view=inquiries")).toBe("overview");
     expect(parseView("?view=not-a-view")).toBe("overview");
   });
 });
 
 describe("view URL history", () => {
-  it("changes only the view parameter and preserves unrelated parameters and hashes", () => {
-    expect(buildViewUrl("https://cribby.test/?campaign=fall&view=homes#results", "messages"))
+  it("changes the view, clears listing detail, and preserves unrelated parameters and hashes", () => {
+    expect(buildViewUrl("https://cribby.test/?campaign=fall&view=homes&listing=12#results", "messages"))
       .toBe("/?campaign=fall&view=messages#results");
+  });
+
+  it("clears stale detail when Profile then Homes is requested", () => {
+    const profile = buildViewUrl("https://cribby.test/?view=homes&listing=12", "profile");
+    expect(profile).toBe("/?view=profile");
+    expect(buildViewUrl(profile, "homes")).toBe("/?view=homes");
   });
 
   it("synchronizes navigation with the current browser URL", () => {

@@ -115,6 +115,20 @@ class ConversationControllerIntegrationTest {
     }
 
     @Test
+    void malformedConversationIdReturnsSanitizedBadRequest() throws Exception {
+        createUser("reader@example.com", "Password123!");
+        String token = loginAndExtractToken("reader@example.com", "Password123!");
+
+        mockMvc.perform(get("/api/conversations/not-a-number/messages")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Invalid request parameter or path value"))
+                .andExpect(jsonPath("$.path").value("/api/conversations/not-a-number/messages"));
+    }
+
+    @Test
     void userCanStartConversationWithListingOwnerAndDuplicateReturnsExisting() throws Exception {
         User owner = createUser("owner@example.com", "Password123!");
         createUser("sender@example.com", "Password123!");

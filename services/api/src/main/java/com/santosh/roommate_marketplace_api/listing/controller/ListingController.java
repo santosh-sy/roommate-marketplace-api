@@ -5,6 +5,7 @@ import com.santosh.roommate_marketplace_api.listing.dto.ListingRequest;
 import com.santosh.roommate_marketplace_api.listing.dto.ListingResponse;
 import com.santosh.roommate_marketplace_api.listing.dto.ListingSearchCriteria;
 import com.santosh.roommate_marketplace_api.listing.dto.ListingStatusUpdateRequest;
+import com.santosh.roommate_marketplace_api.listing.dto.OwnerListingResponse;
 import com.santosh.roommate_marketplace_api.listing.entity.GenderPreference;
 import com.santosh.roommate_marketplace_api.listing.entity.RoomType;
 import com.santosh.roommate_marketplace_api.listing.service.ListingService;
@@ -43,7 +44,7 @@ public class ListingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ListingResponse createListing(
+    public OwnerListingResponse createListing(
             Authentication authentication,
             @Valid @RequestBody ListingRequest request
     ) {
@@ -91,8 +92,13 @@ public class ListingController {
     }
 
     @GetMapping("/me")
-    public List<ListingResponse> getMyListings(Authentication authentication) {
+    public List<OwnerListingResponse> getMyListings(Authentication authentication) {
         return listingService.getMyListings(authentication.getName());
+    }
+
+    @GetMapping("/me/{id}")
+    public OwnerListingResponse getMyListing(@PathVariable Long id, Authentication authentication) {
+        return listingService.getMyListing(id, authentication.getName());
     }
 
     @GetMapping("/{id}")
@@ -101,7 +107,7 @@ public class ListingController {
     }
 
     @PutMapping("/{id}")
-    public ListingResponse updateListing(
+    public OwnerListingResponse updateListing(
             @PathVariable Long id,
             Authentication authentication,
             @Valid @RequestBody ListingRequest request
@@ -116,7 +122,7 @@ public class ListingController {
     }
 
     @PatchMapping("/{id}/status")
-    public ListingResponse updateStatus(
+    public OwnerListingResponse updateStatus(
             @PathVariable Long id,
             Authentication authentication,
             @Valid @RequestBody ListingStatusUpdateRequest request

@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -87,6 +88,35 @@ class ListingImageControllerIntegrationTest {
     }
 
     @Test
+    void publicImagesRequireAvailableListingWhileOwnerCanReadEveryStatus() throws Exception {
+        User owner = createUser("owner@example.com", "Password123!");
+        createUser("other@example.com", "Password123!");
+        String ownerToken = loginAndExtractToken("owner@example.com", "Password123!");
+        String otherToken = loginAndExtractToken("other@example.com", "Password123!");
+
+        for (ListingStatus statusValue : List.of(ListingStatus.PENDING, ListingStatus.OCCUPIED)) {
+            Listing listing = createListing(owner, statusValue);
+            createImage(listing, "https://example.com/private-" + statusValue + ".jpg", 0);
+
+            mockMvc.perform(get("/api/listings/{listingId}/images", listing.getId()))
+                    .andExpect(status().isNotFound());
+            mockMvc.perform(get("/api/listings/{listingId}/images/me", listing.getId())
+                            .header("Authorization", "Bearer " + ownerToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(1)));
+            mockMvc.perform(get("/api/listings/{listingId}/images/me", listing.getId())
+                            .header("Authorization", "Bearer " + otherToken))
+                    .andExpect(status().isForbidden());
+        }
+
+        mockMvc.perform(get("/api/listings/{listingId}/images/me", 999999)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/listings/{listingId}/images/me", 999999))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void ownerCanAddImage() throws Exception {
         User owner = createUser("owner@example.com", "Password123!");
         Listing listing = createListing(owner);
@@ -125,6 +155,14 @@ class ListingImageControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"imageUrl": "not-a-url"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/listings/{listingId}/images", listing.getId())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"imageUrl": "https://127.0.0.1/private.jpg"}
                                 """))
                 .andExpect(status().isBadRequest());
     }
@@ -256,6 +294,10 @@ class ListingImageControllerIntegrationTest {
     }
 
     private Listing createListing(User owner) {
+        return createListing(owner, ListingStatus.AVAILABLE);
+    }
+
+    private Listing createListing(User owner, ListingStatus status) {
         Listing listing = new Listing();
         listing.setOwner(owner);
         listing.setTitle("Private room near campus");
@@ -268,7 +310,7 @@ class ListingImageControllerIntegrationTest {
         listing.setAvailableFrom(LocalDate.of(2026, 9, 1));
         listing.setRoomType(RoomType.PRIVATE_ROOM);
         listing.setGenderPreference(GenderPreference.ANY);
-        listing.setStatus(ListingStatus.AVAILABLE);
+        listing.setStatus(status);
         listing.setExactAddress("123 Private Street");
         return listingRepository.save(listing);
     }

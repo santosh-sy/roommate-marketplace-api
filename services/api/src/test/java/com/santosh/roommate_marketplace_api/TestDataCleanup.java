@@ -11,12 +11,16 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Sql(
         statements = {
+                "DELETE FROM roommate_group_invitations",
+                "DELETE FROM roommate_group_memberships",
+                "DELETE FROM roommate_groups",
                 "DELETE FROM messages",
                 "DELETE FROM conversations",
                 "DELETE FROM verification_requests",
                 "DELETE FROM reports",
                 "DELETE FROM favorites",
                 "DELETE FROM listing_images",
+                "DELETE FROM listing_amenities",
                 "DELETE FROM listings",
                 "DELETE FROM email_verification_tokens",
                 "DELETE FROM refresh_tokens",

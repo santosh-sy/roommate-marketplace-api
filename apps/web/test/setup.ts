@@ -15,6 +15,13 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
+class ResizeObserverMock {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Object.defineProperty(globalThis, "ResizeObserver", { writable: true, value: ResizeObserverMock });
+
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();

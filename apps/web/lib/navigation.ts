@@ -1,6 +1,7 @@
 export const urlViews = [
   "overview",
   "homes",
+  "properties",
   "roommates",
   "messages",
   "profile",
@@ -29,6 +30,7 @@ export function readCurrentView(): UrlView {
 export function buildViewUrl(currentUrl: string | URL, view: UrlView): string {
   const url = new URL(currentUrl, "http://localhost");
   url.searchParams.set("view", view);
+  url.searchParams.delete("listing");
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

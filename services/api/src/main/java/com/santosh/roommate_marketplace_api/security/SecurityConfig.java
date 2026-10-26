@@ -62,6 +62,8 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/verify-email").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/listings/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/listings/me/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/listings/*/images/me").authenticated()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/register",
@@ -70,6 +72,8 @@ public class SecurityConfig {
                                 "/api/auth/logout"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/users/*/public-profile").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/roommate-profiles/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/roommate-profiles", "/api/roommate-profiles/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/listings", "/api/listings/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/listings/*/images").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

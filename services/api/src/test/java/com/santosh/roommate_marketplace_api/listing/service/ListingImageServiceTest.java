@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -82,12 +83,31 @@ class ListingImageServiceTest {
     }
 
     @Test
+    void rejectsNonHttpsAndNonPublicImageUrls() {
+        when(listingRepository.findById(1L)).thenReturn(Optional.of(listing("owner@example.com")));
+
+        for (String url : List.of(
+                "http://example.com/image.jpg", "https://localhost/image.jpg",
+                "https://127.0.0.1/image.jpg", "https://10.0.0.1/image.jpg",
+                "https://172.16.0.1/image.jpg", "https://192.168.1.1/image.jpg",
+                "https://[::1]/image.jpg", "https://user@example.com/image.jpg",
+                "https://example.com:8443/image.jpg", "https://example.com/image.jpg#secret")) {
+            assertThatThrownBy(() -> listingImageService.addImage(
+                    1L, "owner@example.com", new ListingImageRequest(url, 0)))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage("Image URL must use public HTTPS hosting");
+        }
+
+        verify(listingImageRepository, never()).save(any());
+    }
+
+    @Test
     void getImagesReturnsSortedRepositoryResults() {
-        when(listingRepository.existsById(1L)).thenReturn(true);
         when(listingImageRepository.findByListingIdOrderByDisplayOrderAscIdAsc(1L))
                 .thenReturn(List.of(image(1L, 1), image(2L, 2)));
 
-        List<ListingImageResponse> response = listingImageService.getImages(1L);
+        when(listingRepository.findById(1L)).thenReturn(Optional.of(listing("owner@example.com")));
+        List<ListingImageResponse> response = listingImageService.getPublicImages(1L);
 
         assertThat(response).hasSize(2);
         assertThat(response.get(0).displayOrder()).isEqualTo(1);

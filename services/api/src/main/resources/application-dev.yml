@@ -21,8 +21,8 @@ spring:
           writetimeout: 5000
   jpa:
     hibernate:
-      ddl-auto: ${JPA_DDL_AUTO:update}
-    show-sql: ${JPA_SHOW_SQL:true}
+      ddl-auto: ${JPA_DDL_AUTO:validate}
+    show-sql: ${JPA_SHOW_SQL:false}
     properties:
       hibernate:
         format_sql: true
@@ -39,3 +39,9 @@ email:
   verification:
     token-minutes: ${EMAIL_VERIFICATION_TOKEN_MINUTES:30}
   from: ${MAIL_FROM:no-reply@roommatemarketplace.local}
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
+    boolean existsByListingId(Long listingId);
+
     @Query("""
             select conversation from Conversation conversation
             where conversation.listing.id = :listingId

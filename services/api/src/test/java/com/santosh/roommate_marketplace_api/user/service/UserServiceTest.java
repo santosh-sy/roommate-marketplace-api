@@ -79,6 +79,21 @@ class UserServiceTest {
     }
 
     @Test
+    void updateCurrentUserProfileClearsBlankOptionalPhoneNumber() {
+        User user = testUser("test@example.com");
+        user.setPhoneNumber("+1 555 999 0000");
+        when(userRepository.findByEmailIgnoreCase("test@example.com")).thenReturn(Optional.of(user));
+
+        CurrentUserResponse response = userService.updateCurrentUserProfile(
+                "test@example.com",
+                new UpdateProfileRequest(null, null, "", null, null, null, null, null)
+        );
+
+        assertThat(response.phoneNumber()).isNull();
+        assertThat(user.getFirstName()).isEqualTo("Test");
+    }
+
+    @Test
     void missingCurrentUserThrowsUsernameNotFound() {
         when(userRepository.findByEmailIgnoreCase("missing@example.com")).thenReturn(Optional.empty());
 
