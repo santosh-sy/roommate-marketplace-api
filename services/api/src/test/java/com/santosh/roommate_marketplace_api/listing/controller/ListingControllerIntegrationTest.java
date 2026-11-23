@@ -705,7 +705,7 @@ class ListingControllerIntegrationTest {
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setUniversityName("Northeastern University");
-        user.setUserType(UserType.STUDENT);
+        user.setUserType(UserType.LANDLORD);
 
         UserProfile profile = new UserProfile();
         profile.setDisplayName("Test Owner");

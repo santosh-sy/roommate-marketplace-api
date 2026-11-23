@@ -4,5 +4,6 @@ public enum UserType {
     STUDENT,
     ALUMNI,
     INCOMING_STUDENT,
-    OTHER
+    OTHER,
+    LANDLORD
 }

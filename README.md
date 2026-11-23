@@ -1,7 +1,8 @@
 # Cribby
 
 Cribby is currently a web-only student-housing marketplace. Its supported MVP
-is account/profile management plus public and owner listing workflows.
+has separate student and landlord workspaces, account/profile management,
+public housing search, and landlord listing management.
 
 ## Monorepo
 
@@ -143,9 +144,11 @@ JWT secrets, or real user credentials.
 
 ## Responsive navigation and settings
 
-Cribby's signed-in workspace keeps the same destinations on desktop and
-mobile-width browsers: Overview, Homes, Roommates, Messages, Properties,
-Profile, and Settings. Desktop
+Cribby's signed-in workspace follows the account type chosen at registration.
+Students see Overview, Homes, Roommates, Messages, Profile, and Settings.
+Landlords see Overview, Properties, Messages, Profile, and Settings. Property
+management is restricted to landlord accounts in both the website and API.
+Desktop
 uses a persistent sidebar, while phone-size browsers use a fixed bottom tab
 bar so the full menu remains reachable without horizontal scrolling.
 
@@ -167,6 +170,11 @@ until its copy is moved into the same translation catalog.
 - Session restore: `GET /api/users/me`
 - Password update: `PUT /api/users/me/password`
 - Sign out: `POST /api/auth/logout`
+
+Select **Landlord or property manager** during registration to open the
+landlord workspace immediately. Account type cannot be changed between student
+and landlord through profile editing. Landlord access is self-declared for
+local testing; there is no approval or identity verification step yet.
 
 The API hashes passwords with BCrypt cost 12, rate-limits registration and
 login, issues short-lived access tokens, rotates refresh tokens, and revokes all

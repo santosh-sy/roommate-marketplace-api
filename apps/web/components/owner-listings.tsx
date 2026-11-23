@@ -125,7 +125,7 @@ export function OwnerListings() {
   };
 
   return <>
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-medium text-primary">Authenticated owner workspace</p><h1 className="mt-1 text-3xl font-semibold">My listings</h1><p className="mt-2 text-muted-foreground">Any signed-in member may publish and manage only listings owned by their account.</p></div><Button onClick={() => setEditingId("create")}><Plus />Add listing</Button></div>
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm font-medium text-primary">Your property workspace</p><h1 className="mt-1 text-3xl font-semibold">My listings</h1><p className="mt-2 text-muted-foreground">Publish a home, add photos, and keep its availability current for student renters.</p></div><Button onClick={() => setEditingId("create")} className="rounded-full"><Plus />Add listing</Button></div>
     {error && <Card className="mt-6 p-5" role="alert"><p>{error}</p><Button variant="outline" onClick={() => { setLoading(true); setError(""); setReloadKey((value) => value + 1); }}>Try again</Button></Card>}
     {loading && <Card className="mt-6 items-center p-10"><LoaderCircle className="animate-spin" />Loading your listings…</Card>}
     {!loading && !error && listings.length === 0 && <Card className="mt-6 items-center p-10 text-center"><Building2 className="text-primary" /><h2 className="font-semibold">You have no listings yet</h2><p className="text-sm text-muted-foreground">Publish a listing to make it immediately available in Homes.</p><Button onClick={() => setEditingId("create")}>Publish your first listing</Button></Card>}

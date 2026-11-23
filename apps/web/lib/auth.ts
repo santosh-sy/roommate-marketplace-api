@@ -5,7 +5,7 @@ export type CribbyUser = {
   email: string;
   phoneNumber?: string | null;
   universityName?: string | null;
-  userType: "STUDENT" | "ALUMNI" | "INCOMING_STUDENT" | "OTHER";
+  userType: "STUDENT" | "ALUMNI" | "INCOMING_STUDENT" | "OTHER" | "LANDLORD";
   profilePhotoUrl?: string | null;
   bio?: string | null;
   gender?: string | null;

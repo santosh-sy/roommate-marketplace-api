@@ -61,9 +61,14 @@ public class SecurityConfig {
                         "/v3/api-docs/**"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/verify-email").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/listings/me").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/listings/me/**").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/listings/*/images/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/listings/me", "/api/listings/me/**", "/api/listings/*/images/me").hasAuthority("ACCOUNT_LANDLORD")
+                        .requestMatchers(HttpMethod.POST, "/api/listings", "/api/listings/*/images").hasAuthority("ACCOUNT_LANDLORD")
+                        .requestMatchers(HttpMethod.PUT, "/api/listings/*").hasAuthority("ACCOUNT_LANDLORD")
+                        .requestMatchers(HttpMethod.DELETE, "/api/listings/*", "/api/listings/*/images/*").hasAuthority("ACCOUNT_LANDLORD")
+                        .requestMatchers(HttpMethod.PATCH, "/api/listings/*/status", "/api/listings/*/images/reorder").hasAuthority("ACCOUNT_LANDLORD")
+                        .requestMatchers("/api/roommate-profiles/me/**", "/api/roommate-profiles/me", "/api/roommate-groups/**", "/api/roommate-groups").hasAuthority("ACCOUNT_STUDENT")
+                        .requestMatchers("/api/verification-requests/**", "/api/verification-requests").hasAuthority("ACCOUNT_STUDENT")
+                        .requestMatchers("/api/users/me/favorites", "/api/listings/*/favorite", "/api/listings/*/favorite-status").hasAuthority("ACCOUNT_STUDENT")
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/register",
@@ -72,7 +77,6 @@ public class SecurityConfig {
                                 "/api/auth/logout"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/users/*/public-profile").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/roommate-profiles/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/roommate-profiles", "/api/roommate-profiles/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/listings", "/api/listings/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/listings/*/images").permitAll()

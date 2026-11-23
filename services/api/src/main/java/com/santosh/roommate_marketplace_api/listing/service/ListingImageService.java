@@ -11,6 +11,7 @@ import com.santosh.roommate_marketplace_api.listing.entity.ListingImage;
 import com.santosh.roommate_marketplace_api.listing.entity.ListingStatus;
 import com.santosh.roommate_marketplace_api.listing.repository.ListingImageRepository;
 import com.santosh.roommate_marketplace_api.listing.repository.ListingRepository;
+import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -180,6 +181,10 @@ public class ListingImageService {
     private Listing getListingForOwner(Long listingId, String ownerEmail) {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
+
+        if (listing.getOwner().getUserType() != UserType.LANDLORD) {
+            throw new AccessDeniedException("Landlord account required");
+        }
 
         if (!listing.getOwner().getEmail().equalsIgnoreCase(ownerEmail)) {
             throw new AccessDeniedException("Only the listing owner can modify listing images");

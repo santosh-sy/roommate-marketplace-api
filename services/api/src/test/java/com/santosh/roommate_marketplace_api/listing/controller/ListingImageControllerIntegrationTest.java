@@ -285,7 +285,7 @@ class ListingImageControllerIntegrationTest {
         user.setLastName("Owner");
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(password));
-        user.setUserType(UserType.STUDENT);
+        user.setUserType(UserType.LANDLORD);
 
         UserProfile profile = new UserProfile();
         profile.setDisplayName("Test Owner");

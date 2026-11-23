@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bell, Building2, ChevronDown, Globe2, Home, KeyRound,
+  Building2, ChevronDown, Globe2, Home, KeyRound,
   LoaderCircle, LockKeyhole, LogOut, Mail, MessageCircle, Monitor,
   Moon, Palette, Send, Settings2,
   ShieldCheck, Sparkles, Sun, UserRound, UsersRound, X,
@@ -26,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PublicListings } from "@/components/public-listings";
+import { LandlordOverview } from "@/components/landlord-overview";
 import { OwnerListings } from "@/components/owner-listings";
 import { RoommateProfiles } from "@/components/roommate-profiles";
 import { RoommateGroups } from "@/components/roommate-groups";
@@ -47,8 +48,8 @@ import {
   type UrlView,
 } from "@/lib/navigation";
 
-type StudentTab = "overview" | "homes" | "properties" | "roommates" | "messages" | "profile" | "settings";
-type AppTab = StudentTab;
+type StudentTab = "overview" | "homes" | "roommates" | "messages" | "profile" | "settings";
+type AppTab = StudentTab | "properties";
 
 type NavItem = {
   value: AppTab;
@@ -60,12 +61,23 @@ type NavItem = {
 const studentNav: readonly NavItem[] = [
   { value: "overview", labelKey: "overview", mobileLabelKey: "mobileHome", icon: Home },
   { value: "homes", labelKey: "homes", mobileLabelKey: "mobileSearch", icon: Building2 },
-  { value: "properties", labelKey: "properties", mobileLabelKey: "mobileUnits", icon: KeyRound },
   { value: "roommates", labelKey: "roommates", mobileLabelKey: "mobileMates", icon: UsersRound },
   { value: "messages", labelKey: "messages", mobileLabelKey: "mobileChats", icon: MessageCircle },
   { value: "profile", labelKey: "profile", icon: UserRound },
   { value: "settings", labelKey: "settings", icon: Settings2 },
 ];
+
+const landlordNav: readonly NavItem[] = [
+  { value: "overview", labelKey: "overview", mobileLabelKey: "mobileHome", icon: Home },
+  { value: "properties", labelKey: "properties", mobileLabelKey: "mobileUnits", icon: Building2 },
+  { value: "messages", labelKey: "messages", mobileLabelKey: "mobileChats", icon: MessageCircle },
+  { value: "profile", labelKey: "profile", icon: UserRound },
+  { value: "settings", labelKey: "settings", icon: Settings2 },
+];
+
+function canOpenTab(tab: AppTab, user: CribbyUser): boolean {
+  return (user.userType === "LANDLORD" ? landlordNav : studentNav).some((item) => item.value === tab);
+}
 
 type ModelContext = {
   registerTool: (tool: {
@@ -86,16 +98,23 @@ export default function HomePage() {
   const [search, setSearch] = useState(() => typeof window === "undefined" ? "" : new URL(window.location.href).searchParams.get("keyword") ?? "");
 
   const t = (key: TranslationKey) => translate(language, key);
-  const nav = studentNav.map((item) => ({
+  const nav = (authUser?.userType === "LANDLORD" ? landlordNav : studentNav).map((item) => ({
     ...item,
     label: t(item.labelKey),
     mobileLabel: t(item.mobileLabelKey ?? item.labelKey),
   }));
 
   const navigateToTab = useCallback((tab: AppTab, mode: "push" | "replace" = "push") => {
+    if (authUser && !canOpenTab(tab, authUser)) tab = "overview";
     if (isUrlView(tab)) writeViewToHistory(tab, mode);
     setActiveTab(tab);
-  }, []);
+  }, [authUser]);
+
+  useEffect(() => {
+    if (authUser && !canOpenTab(activeTab, authUser)) {
+      writeViewToHistory("overview", "replace");
+    }
+  }, [activeTab, authUser]);
 
   const loadSession = useCallback(async () => {
     const result = await restoreSession();
@@ -152,7 +171,7 @@ export default function HomePage() {
   }, [preferencesLoaded, theme]);
 
   useEffect(() => {
-    if (!authUser) return;
+    if (!authUser || authUser.userType === "LANDLORD") return;
     const context = (document as Document & { modelContext?: ModelContext }).modelContext;
     if (!context?.registerTool) return;
     const lifecycle = new AbortController();
@@ -186,6 +205,9 @@ export default function HomePage() {
     return <AuthScreen onAuthenticated={setAuthUser} />;
   }
 
+  const visibleTab = canOpenTab(activeTab, authUser) ? activeTab : "overview";
+  const isLandlord = authUser.userType === "LANDLORD";
+
   function signOut() {
     void logout();
     setAuthUser(null);
@@ -195,16 +217,16 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <Toaster position="top-center" richColors />
-      <Header user={authUser} t={t} onOpenProfile={() => navigateToTab("profile")} onOpenSettings={() => navigateToTab("settings")} onSignOut={signOut} />
+      <Header user={authUser} t={t} onOpenOverview={() => navigateToTab("overview")} onOpenProfile={() => navigateToTab("profile")} onOpenSettings={() => navigateToTab("settings")} onSignOut={signOut} />
 
-      <Tabs value={activeTab} onValueChange={(value) => navigateToTab(value as AppTab)} className="mx-auto max-w-[1440px] gap-0 lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
-        <Sidebar nav={nav} activeTab={activeTab} t={t} onChange={navigateToTab} />
+      <Tabs value={visibleTab} onValueChange={(value) => navigateToTab(value as AppTab)} className="mx-auto max-w-[1440px] gap-0 lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
+        <Sidebar nav={nav} activeTab={visibleTab} t={t} isLandlord={isLandlord} onChange={navigateToTab} />
         <section id="main" className="min-w-0 px-4 py-7 pb-28 sm:px-6 sm:py-10 lg:px-10 lg:pb-12 xl:px-14">
           <>
-              <TabsContent value="overview"><StudentOverview firstName={authUser.firstName} onNavigate={navigateToTab} /></TabsContent>
-              <TabsContent value="homes"><PublicListings search={search} setSearch={setSearch} /></TabsContent>
-              <TabsContent value="properties"><OwnerListings /></TabsContent>
-              <TabsContent value="roommates"><RoommatesView currentUserId={authUser.id} /></TabsContent>
+              <TabsContent value="overview">{isLandlord ? <LandlordOverview firstName={authUser.firstName} onNavigate={navigateToTab} /> : <StudentOverview firstName={authUser.firstName} onNavigate={navigateToTab} />}</TabsContent>
+              {!isLandlord && <TabsContent value="homes"><PublicListings search={search} setSearch={setSearch} /></TabsContent>}
+              {isLandlord && <TabsContent value="properties"><OwnerListings /></TabsContent>}
+              {!isLandlord && <TabsContent value="roommates"><RoommatesView currentUserId={authUser.id} /></TabsContent>}
               <TabsContent value="messages"><MessagesView /></TabsContent>
               <TabsContent value="profile"><ProfileView user={authUser} onUserUpdated={setAuthUser} onSignedOut={() => setAuthUser(null)} /></TabsContent>
               <TabsContent value="settings"><SettingsView language={language} theme={theme} t={t} onLanguageChange={setLanguage} onThemeChange={setTheme} /></TabsContent>
@@ -222,6 +244,7 @@ function LoadingScreen({ error, onRetry }: { error?: string; onRetry?: () => voi
 
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [registrationRole, setRegistrationRole] = useState<CribbyUser["userType"]>("STUDENT");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -260,7 +283,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) =
         lastName: String(data.get("lastName")),
         email: String(data.get("email")),
         password,
-        universityName: String(data.get("universityName")),
+        universityName: registrationRole === "LANDLORD" ? undefined : String(data.get("universityName")),
         userType: String(data.get("userType")) as CribbyUser["userType"],
       });
       onAuthenticated(auth.user);
@@ -286,7 +309,34 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) =
           <div className="flex items-center gap-2 lg:hidden"><span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><Home className="size-4.5" /></span><span className="font-semibold">Cribby</span></div>
           <div className="mt-8 lg:mt-0"><p className="text-sm font-medium text-primary">Welcome to Cribby</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.045em]">{mode === "login" ? "Sign in to your account." : "Create your account."}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{mode === "login" ? "Use the email and password registered with Cribby." : "Your email acts as your username. Passwords are hashed by the API before storage."}</p></div>
           <div className="mt-7 grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label="Authentication mode"><button type="button" role="tab" aria-selected={mode === "login"} onClick={() => { setMode("login"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Sign in</button><button type="button" role="tab" aria-selected={mode === "register"} onClick={() => { setMode("register"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Create account</button></div>
-          {mode === "login" ? <form className="mt-7 space-y-5" onSubmit={submitLogin}><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /><AuthField label="Password" name="password" type="password" autoComplete="current-password" minLength={8} placeholder="Your password" icon={<LockKeyhole />} /><AuthError message={error} /><Button disabled={submitting} className="h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Signing in…</> : "Sign in"}</Button></form> : <form className="mt-7 grid gap-4 sm:grid-cols-2" onSubmit={submitRegistration}><AuthField label="First name" name="firstName" autoComplete="given-name" minLength={2} placeholder="Jordan" /><AuthField label="Last name" name="lastName" autoComplete="family-name" minLength={2} placeholder="Lee" /><div className="sm:col-span-2"><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /></div><div><Label htmlFor="userType">I am a</Label><select id="userType" name="userType" defaultValue="STUDENT" className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><option value="STUDENT">Current student</option><option value="INCOMING_STUDENT">Incoming student</option><option value="ALUMNI">Alumni</option><option value="OTHER">Other</option></select></div><AuthField label="University" name="universityName" autoComplete="organization" placeholder="Ohio State" /><AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={12} placeholder="12+ characters" icon={<LockKeyhole />} /><AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} placeholder="Repeat password" icon={<LockKeyhole />} /><div className="sm:col-span-2"><AuthError message={error} /><Button disabled={submitting} className="mt-1 h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Creating account…</> : "Create account"}</Button></div></form>}
+          {mode === "login" ? (
+            <form className="mt-7 space-y-5" onSubmit={submitLogin}>
+              <AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} />
+              <AuthField label="Password" name="password" type="password" autoComplete="current-password" minLength={8} placeholder="Your password" icon={<LockKeyhole />} />
+              <AuthError message={error} />
+              <Button disabled={submitting} className="h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Signing in…</> : "Sign in"}</Button>
+            </form>
+          ) : (
+            <form className="mt-7 grid gap-4 sm:grid-cols-2" onSubmit={submitRegistration}>
+              <AuthField label="First name" name="firstName" autoComplete="given-name" minLength={2} placeholder="Jordan" />
+              <AuthField label="Last name" name="lastName" autoComplete="family-name" minLength={2} placeholder="Lee" />
+              <div className="sm:col-span-2"><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /></div>
+              <div>
+                <Label htmlFor="userType">I am a</Label>
+                <select id="userType" name="userType" value={registrationRole} onChange={(event) => setRegistrationRole(event.target.value as CribbyUser["userType"])} className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <option value="STUDENT">Current student</option>
+                  <option value="INCOMING_STUDENT">Incoming student</option>
+                  <option value="ALUMNI">Alumni</option>
+                  <option value="OTHER">Other</option>
+                  <option value="LANDLORD">Landlord or property manager</option>
+                </select>
+              </div>
+              {registrationRole === "LANDLORD" ? <p className="self-end pb-2 text-sm text-muted-foreground">Manage properties and keep listing availability current.</p> : <AuthField label="University" name="universityName" autoComplete="organization" placeholder="Ohio State" />}
+              <AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={12} placeholder="12+ characters" icon={<LockKeyhole />} />
+              <AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} placeholder="Repeat password" icon={<LockKeyhole />} />
+              <div className="sm:col-span-2"><AuthError message={error} /><Button disabled={submitting} className="mt-1 h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Creating account…</> : "Create account"}</Button></div>
+            </form>
+          )}
           <div className="mt-7 flex items-start gap-2 rounded-xl border border-border bg-secondary/50 p-3 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" /><span>Connected to the Spring API at <code className="font-medium text-foreground">{getApiBaseUrl()}</code>. Authentication is rate-limited and passwords are BCrypt-hashed by the server.</span></div>
         </div>
       </section>
@@ -302,16 +352,16 @@ function AuthError({ message }: { message: string }) {
   return <p className={`rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive ${message ? "block" : "hidden"}`} role="alert" aria-live="polite">{message}</p>;
 }
 
-function Header({ user, t, onOpenProfile, onOpenSettings, onSignOut }: { user: CribbyUser; t: (key: TranslationKey) => string; onOpenProfile: () => void; onOpenSettings: () => void; onSignOut: () => void }) {
+function Header({ user, t, onOpenOverview, onOpenProfile, onOpenSettings, onSignOut }: { user: CribbyUser; t: (key: TranslationKey) => string; onOpenOverview: () => void; onOpenProfile: () => void; onOpenSettings: () => void; onSignOut: () => void }) {
   const initials = `${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase();
   return (
     <header className="sticky top-0 z-40 border-b border-white/60 bg-background/78 backdrop-blur-2xl supports-[backdrop-filter]:bg-background/68">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-        <a className="flex items-center gap-2.5" href="#main" aria-label="Cribby overview">
+        <button type="button" className="flex items-center gap-2.5" onClick={onOpenOverview} aria-label="Cribby overview">
           <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Home className="size-4.5" strokeWidth={2.4} /></span>
           <span className="text-[1.05rem] font-semibold tracking-[-0.03em]">Cribby</span>
-        </a>
-        <Button variant="ghost" size="icon" className="ml-auto rounded-full" aria-label={t("notifications")}><Bell /></Button>
+        </button>
+        <div className="ml-auto" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild><button className="flex min-h-11 items-center gap-2 rounded-full px-1.5 text-sm font-medium hover:bg-secondary" type="button"><Avatar className="size-8"><AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials}</AvatarFallback></Avatar><span className="hidden sm:inline">{user.firstName} {user.lastName}</span><ChevronDown className="size-3.5 text-muted-foreground" /></button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-xl p-2"><DropdownMenuLabel><span className="block truncate">{user.email}</span></DropdownMenuLabel><DropdownMenuSeparator /><DropdownMenuItem onClick={onOpenProfile}><UserRound />{t("profile")}</DropdownMenuItem><DropdownMenuItem onClick={onOpenSettings}><Settings2 />{t("settings")}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem onClick={onSignOut}><LogOut />{t("signOut")}</DropdownMenuItem></DropdownMenuContent>
@@ -321,10 +371,10 @@ function Header({ user, t, onOpenProfile, onOpenSettings, onSignOut }: { user: C
   );
 }
 
-function Sidebar({ nav, activeTab, t, onChange }: { nav: readonly { value: AppTab; label: string; mobileLabel: string; icon: typeof Home }[]; activeTab: AppTab; t: (key: TranslationKey) => string; onChange: (tab: AppTab) => void }) {
+function Sidebar({ nav, activeTab, t, isLandlord, onChange }: { nav: readonly { value: AppTab; label: string; mobileLabel: string; icon: typeof Home }[]; activeTab: AppTab; t: (key: TranslationKey) => string; isLandlord: boolean; onChange: (tab: AppTab) => void }) {
   return (
     <aside className="hidden min-h-[calc(100vh-4rem)] border-r border-border/70 px-5 py-8 lg:block">
-      <p className="px-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("studentWorkspace")}</p>
+      <p className="px-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t(isLandlord ? "managerWorkspace" : "studentWorkspace")}</p>
       <nav className="mt-4 space-y-1" aria-label="Workspace navigation">
         {nav.map((item) => (
           <button key={item.value} type="button" onClick={() => onChange(item.value as AppTab)} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-medium transition active:scale-[.98] ${activeTab === item.value ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
@@ -504,7 +554,7 @@ function ProfileView({ user, onUserUpdated, onSignedOut }: { user: CribbyUser; o
   const initials = `${profile.firstName[0] ?? ""}${profile.lastName[0] ?? ""}`.toUpperCase();
   const badges = profile.verificationBadges.map((badge) => badge.replaceAll("_", " ").toLowerCase());
   return (
-    <><PageHeading eyebrow="Account profile" title="Your profile." copy="Keep your contact details and roommate introduction current." action={<Button disabled={loading || Boolean(loadError)} onClick={() => setEditing(!editing)} className="h-11 rounded-full" variant={editing ? "secondary" : "default"}>{editing ? <><X />Cancel editing</> : "Edit profile"}</Button>} /><div className="mt-8 grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)]"><Card className="gap-6 border-border/70 p-6 sm:p-8"><div className="flex items-center gap-4"><Avatar className="size-20"><AvatarFallback className="bg-primary text-xl font-semibold text-primary-foreground">{initials}</AvatarFallback></Avatar><div><h2 className="text-xl font-semibold">{profile.firstName} {profile.lastName}</h2><p className="text-sm text-muted-foreground">{profile.email}</p><p className="mt-2 text-xs text-muted-foreground">{badges.length ? `Verified: ${badges.join(", ")}` : "No identity verification badges"}</p></div></div>{loading && <p role="status" className="flex items-center gap-2 border-t border-border pt-6 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Refreshing profile…</p>}{loadError && <div role="alert" className="border-t border-border pt-6"><p className="text-sm text-destructive">{loadError}</p><Button type="button" variant="outline" className="mt-3 rounded-full" onClick={() => void loadProfile()}>Try again</Button></div>}{!loading && !loadError && (editing ? <ProfileForm user={profile} onSaved={acceptUpdate} /> : <div className="grid gap-5 border-t border-border pt-6 sm:grid-cols-2">{[["University", profile.universityName || "Not provided"], ["Phone", profile.phoneNumber || "Not provided"], ["Gender", profile.gender || "Not provided"], ["Account type (self-described)", profile.userType.replaceAll("_", " ").toLowerCase()], ["About you", profile.bio || "Not provided"]].map(([label, value]) => <div key={label} className={label === "About you" ? "sm:col-span-2" : ""}><p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p><p className="mt-1 whitespace-pre-wrap text-sm font-medium capitalize">{value}</p></div>)}</div>)}</Card><Card className="h-fit gap-4 border-border/70 p-6"><h2 className="font-semibold">Security</h2><p className="text-sm leading-6 text-muted-foreground">Use a unique password and review account access regularly.</p><PasswordDialog onPasswordChanged={onSignedOut} /></Card></div></>
+    <><PageHeading eyebrow="Account profile" title="Your profile." copy={profile.userType === "LANDLORD" ? "Keep your contact details current for your property account." : "Keep your contact details and roommate introduction current."} action={<Button disabled={loading || Boolean(loadError)} onClick={() => setEditing(!editing)} className="h-11 rounded-full" variant={editing ? "secondary" : "default"}>{editing ? <><X />Cancel editing</> : "Edit profile"}</Button>} /><div className="mt-8 grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)]"><Card className="gap-6 border-border/70 p-6 sm:p-8"><div className="flex items-center gap-4"><Avatar className="size-20"><AvatarFallback className="bg-primary text-xl font-semibold text-primary-foreground">{initials}</AvatarFallback></Avatar><div><h2 className="text-xl font-semibold">{profile.firstName} {profile.lastName}</h2><p className="text-sm text-muted-foreground">{profile.email}</p><p className="mt-2 text-xs text-muted-foreground">{badges.length ? `Verified: ${badges.join(", ")}` : "No identity verification badges"}</p></div></div>{loading && <p role="status" className="flex items-center gap-2 border-t border-border pt-6 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Refreshing profile…</p>}{loadError && <div role="alert" className="border-t border-border pt-6"><p className="text-sm text-destructive">{loadError}</p><Button type="button" variant="outline" className="mt-3 rounded-full" onClick={() => void loadProfile()}>Try again</Button></div>}{!loading && !loadError && (editing ? <ProfileForm user={profile} onSaved={acceptUpdate} /> : <div className="grid gap-5 border-t border-border pt-6 sm:grid-cols-2">{[["University", profile.universityName || "Not provided"], ["Phone", profile.phoneNumber || "Not provided"], ["Gender", profile.gender || "Not provided"], ["Account type (self-described)", profile.userType.replaceAll("_", " ").toLowerCase()], ["About you", profile.bio || "Not provided"]].map(([label, value]) => <div key={label} className={label === "About you" ? "sm:col-span-2" : ""}><p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</p><p className="mt-1 whitespace-pre-wrap text-sm font-medium capitalize">{value}</p></div>)}</div>)}</Card><Card className="h-fit gap-4 border-border/70 p-6"><h2 className="font-semibold">Security</h2><p className="text-sm leading-6 text-muted-foreground">Use a unique password and review account access regularly.</p><PasswordDialog onPasswordChanged={onSignedOut} /></Card></div></>
   );
 }
 

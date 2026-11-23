@@ -1,10 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthResponse } from "@/lib/auth";
 
 const authMocks = vi.hoisted(() => ({
   login: vi.fn(),
+  register: vi.fn(),
   restoreSession: vi.fn(),
 }));
 const profileMocks = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const profileMocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth", async () => ({
   ...(await vi.importActual<typeof import("@/lib/auth")>("@/lib/auth")),
   login: authMocks.login,
+  register: authMocks.register,
   restoreSession: authMocks.restoreSession,
 }));
 vi.mock("@/lib/profile", () => profileMocks);
@@ -23,6 +25,15 @@ vi.mock("@/components/roommate-profiles", () => ({
 }));
 vi.mock("@/components/roommate-groups", () => ({
   RoommateGroups: () => <h1>My roommate groups</h1>,
+}));
+vi.mock("@/components/landlord-overview", () => ({
+  LandlordOverview: ({ onNavigate }: { onNavigate: (view: string) => void }) => <>
+    <h1>Landlord overview</h1>
+    <button onClick={() => onNavigate("properties")}>Manage listings</button>
+  </>,
+}));
+vi.mock("@/components/owner-listings", () => ({
+  OwnerListings: () => <h1>My listings</h1>,
 }));
 
 import HomePage from "./page";
@@ -42,9 +53,15 @@ const authenticated: AuthResponse = {
   },
 };
 
+const landlord: AuthResponse = {
+  ...authenticated,
+  user: { ...authenticated.user, id: 8, firstName: "Morgan", email: "morgan@example.com", userType: "LANDLORD" },
+};
+
 beforeEach(() => {
   window.history.replaceState({}, "", "/");
   authMocks.login.mockReset();
+  authMocks.register.mockReset();
   authMocks.restoreSession.mockReset();
   profileMocks.getMyProfile.mockReset();
   profileMocks.updateMyProfile.mockReset();
@@ -155,6 +172,27 @@ describe("persistent profile workflow", () => {
 afterEach(cleanup);
 
 describe("URL-driven workspace navigation", () => {
+  it("creates a landlord account from signup and opens the landlord workspace", async () => {
+    authMocks.restoreSession.mockResolvedValue({ status: "anonymous" });
+    authMocks.register.mockResolvedValue(landlord);
+    render(<HomePage />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Create account" }));
+    fireEvent.change(screen.getByLabelText("I am a"), { target: { value: "LANDLORD" } });
+    expect(screen.queryByLabelText("University")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Morgan" } });
+    fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Lee" } });
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "morgan@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "LongPassword123!" } });
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "LongPassword123!" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!);
+
+    await waitFor(() => expect(authMocks.register).toHaveBeenCalledWith({
+      firstName: "Morgan", lastName: "Lee", email: "morgan@example.com", password: "LongPassword123!",
+      universityName: undefined, userType: "LANDLORD",
+    }));
+    expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
+  });
+
   it("does not expose manager identity or fake roommate and message mutations", async () => {
     window.history.replaceState({}, "", "/?view=roommates");
     authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: authenticated });
@@ -237,5 +275,84 @@ describe("URL-driven workspace navigation", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "Good morning, Jordan." }))
       .toBeInTheDocument());
     expect(screen.queryByRole("heading", { name: "Qualified renter groups." })).not.toBeInTheDocument();
+  });
+
+  it("keeps students out of the landlord properties view even with a direct URL", async () => {
+    window.history.replaceState({}, "", "/?view=properties");
+    authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: authenticated });
+    render(<HomePage />);
+
+    expect(await screen.findByRole("heading", { name: "Good morning, Jordan." })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "My listings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Properties" })).not.toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe("?view=overview"));
+  });
+
+  it("opens landlord overview and follows its listing action to the properties screen", async () => {
+    authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: landlord });
+    render(<HomePage />);
+
+    expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Roommates" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manage listings" }));
+    expect(await screen.findByRole("heading", { name: "My listings" })).toBeInTheDocument();
+    expect(window.location.search).toBe("?view=properties");
+    fireEvent.click(screen.getByRole("button", { name: "Cribby overview" }));
+    expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
+    expect(window.location.search).toBe("?view=overview");
+  });
+
+  it("redirects a landlord away from the student home search URL", async () => {
+    window.history.replaceState({}, "", "/?view=homes");
+    authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: landlord });
+    render(<HomePage />);
+
+    expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Find your next home." })).not.toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe("?view=overview"));
+  });
+
+  it("switches landlord pages through navigation and browser history", async () => {
+    authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: landlord });
+    render(<HomePage />);
+    await screen.findByRole("heading", { name: "Landlord overview" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Manage listings" }));
+    expect(await screen.findByRole("heading", { name: "My listings" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Workspace navigation" })).getByRole("button", { name: "Overview" }));
+    expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
+
+    act(() => {
+      window.history.replaceState({}, "", "/?view=properties");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(await screen.findByRole("heading", { name: "My listings" })).toBeInTheDocument();
+  });
+
+  it("opens student roommate sections and keeps landlord controls absent", async () => {
+    authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: authenticated });
+    render(<HomePage />);
+    await screen.findByRole("heading", { name: "Good morning, Jordan." });
+
+    fireEvent.click(screen.getByRole("button", { name: "Open roommates" }));
+    expect(await screen.findByRole("heading", { name: "Find people with compatible preferences." })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Groups & invitations" }));
+    expect(await screen.findByRole("heading", { name: "My roommate groups" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "My listings" })).not.toBeInTheDocument();
+  });
+
+  it("opens landlord profile and settings, then applies and saves a theme choice", async () => {
+    authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: landlord });
+    render(<HomePage />);
+    await screen.findByRole("heading", { name: "Landlord overview" });
+    const navigation = screen.getByRole("navigation", { name: "Workspace navigation" });
+
+    fireEvent.click(within(navigation).getByRole("button", { name: "Profile" }));
+    expect(await screen.findByRole("heading", { name: "Your profile." })).toBeInTheDocument();
+    fireEvent.click(within(navigation).getByRole("button", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { name: "Make Cribby yours." })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Dark/ }));
+    await waitFor(() => expect(localStorage.getItem("cribby.theme")).toBe("dark"));
+    expect(document.documentElement).toHaveClass("dark");
   });
 });

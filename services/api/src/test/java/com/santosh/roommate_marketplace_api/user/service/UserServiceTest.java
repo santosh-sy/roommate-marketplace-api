@@ -79,6 +79,19 @@ class UserServiceTest {
     }
 
     @Test
+    void studentCannotSwitchToLandlordThroughProfileUpdate() {
+        User user = testUser("student@example.com");
+        when(userRepository.findByEmailIgnoreCase("student@example.com")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> userService.updateCurrentUserProfile(
+                "student@example.com",
+                new UpdateProfileRequest(null, null, null, null, null, null, null, UserType.LANDLORD)
+        )).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Account role cannot be changed");
+        assertThat(user.getUserType()).isEqualTo(UserType.STUDENT);
+    }
+
+    @Test
     void updateCurrentUserProfileClearsBlankOptionalPhoneNumber() {
         User user = testUser("test@example.com");
         user.setPhoneNumber("+1 555 999 0000");

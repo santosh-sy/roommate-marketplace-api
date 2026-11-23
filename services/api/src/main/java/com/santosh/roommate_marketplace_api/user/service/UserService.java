@@ -9,6 +9,7 @@ import com.santosh.roommate_marketplace_api.user.dto.PublicUserProfileResponse;
 import com.santosh.roommate_marketplace_api.user.dto.UpdateProfileRequest;
 import com.santosh.roommate_marketplace_api.user.entity.User;
 import com.santosh.roommate_marketplace_api.user.entity.UserProfile;
+import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -66,6 +67,9 @@ public class UserService {
             user.setGender(trimToNull(request.gender()));
         }
         if (request.userType() != null) {
+            if ((user.getUserType() == UserType.LANDLORD) != (request.userType() == UserType.LANDLORD)) {
+                throw new BadRequestException("Account role cannot be changed in profile settings");
+            }
             user.setUserType(request.userType());
         }
 
