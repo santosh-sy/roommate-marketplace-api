@@ -29,11 +29,17 @@ vi.mock("@/components/roommate-groups", () => ({
 vi.mock("@/components/landlord-overview", () => ({
   LandlordOverview: ({ onNavigate }: { onNavigate: (view: string) => void }) => <>
     <h1>Landlord overview</h1>
-    <button onClick={() => onNavigate("properties")}>Manage listings</button>
+    <button onClick={() => onNavigate("listings")}>Manage listings</button>
   </>,
 }));
 vi.mock("@/components/owner-listings", () => ({
   OwnerListings: () => <h1>My listings</h1>,
+}));
+vi.mock("@/components/property-management", () => ({
+  PropertyManagement: () => <h1>Properties & units</h1>,
+}));
+vi.mock("@/components/conversations", () => ({
+  ConversationsView: () => <h1>Messages</h1>,
 }));
 
 import HomePage from "./page";
@@ -193,7 +199,7 @@ describe("URL-driven workspace navigation", () => {
     expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
   });
 
-  it("does not expose manager identity or fake roommate and message mutations", async () => {
+  it("does not expose manager identity or fake roommate mutations", async () => {
     window.history.replaceState({}, "", "/?view=roommates");
     authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: authenticated });
     render(<HomePage />);
@@ -206,7 +212,7 @@ describe("URL-driven workspace navigation", () => {
       window.history.pushState({}, "", "/?view=messages");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(await screen.findByRole("button", { name: "Send message" })).toBeDisabled();
+    expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();
   });
 
   it("restores the requested view without resetting it during session restoration", async () => {
@@ -288,7 +294,7 @@ describe("URL-driven workspace navigation", () => {
     await waitFor(() => expect(window.location.search).toBe("?view=overview"));
   });
 
-  it("opens landlord overview and follows its listing action to the properties screen", async () => {
+  it("opens landlord overview and follows its listing action to the listings screen", async () => {
     authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: landlord });
     render(<HomePage />);
 
@@ -296,7 +302,7 @@ describe("URL-driven workspace navigation", () => {
     expect(screen.queryByRole("button", { name: "Roommates" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Manage listings" }));
     expect(await screen.findByRole("heading", { name: "My listings" })).toBeInTheDocument();
-    expect(window.location.search).toBe("?view=properties");
+    expect(window.location.search).toBe("?view=listings");
     fireEvent.click(screen.getByRole("button", { name: "Cribby overview" }));
     expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
     expect(window.location.search).toBe("?view=overview");
@@ -323,7 +329,7 @@ describe("URL-driven workspace navigation", () => {
     expect(await screen.findByRole("heading", { name: "Landlord overview" })).toBeInTheDocument();
 
     act(() => {
-      window.history.replaceState({}, "", "/?view=properties");
+      window.history.replaceState({}, "", "/?view=listings");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(await screen.findByRole("heading", { name: "My listings" })).toBeInTheDocument();

@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   Building2, ChevronDown, Globe2, Home, KeyRound,
   LoaderCircle, LockKeyhole, LogOut, Mail, MessageCircle, Monitor,
-  Moon, Palette, Send, Settings2,
+  Moon, Palette, Settings2,
   ShieldCheck, Sparkles, Sun, UserRound, UsersRound, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +28,8 @@ import { Label } from "@/components/ui/label";
 import { PublicListings } from "@/components/public-listings";
 import { LandlordOverview } from "@/components/landlord-overview";
 import { OwnerListings } from "@/components/owner-listings";
+import { PropertyManagement } from "@/components/property-management";
+import { ConversationsView } from "@/components/conversations";
 import { RoommateProfiles } from "@/components/roommate-profiles";
 import { RoommateGroups } from "@/components/roommate-groups";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,7 +51,7 @@ import {
 } from "@/lib/navigation";
 
 type StudentTab = "overview" | "homes" | "roommates" | "messages" | "profile" | "settings";
-type AppTab = StudentTab | "properties";
+type AppTab = StudentTab | "properties" | "listings";
 
 type NavItem = {
   value: AppTab;
@@ -70,6 +72,7 @@ const studentNav: readonly NavItem[] = [
 const landlordNav: readonly NavItem[] = [
   { value: "overview", labelKey: "overview", mobileLabelKey: "mobileHome", icon: Home },
   { value: "properties", labelKey: "properties", mobileLabelKey: "mobileUnits", icon: Building2 },
+  { value: "listings", labelKey: "listings", icon: KeyRound },
   { value: "messages", labelKey: "messages", mobileLabelKey: "mobileChats", icon: MessageCircle },
   { value: "profile", labelKey: "profile", icon: UserRound },
   { value: "settings", labelKey: "settings", icon: Settings2 },
@@ -92,6 +95,7 @@ export default function HomePage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authRestoreError, setAuthRestoreError] = useState("");
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
+  const [preferredConversationId, setPreferredConversationId] = useState<number | null>(null);
   const [language, setLanguage] = useState<LanguageCode>("en");
   const [theme, setTheme] = useState<ThemeMode>("system");
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
@@ -211,6 +215,7 @@ export default function HomePage() {
   function signOut() {
     void logout();
     setAuthUser(null);
+    setPreferredConversationId(null);
     navigateToTab("overview", "replace");
   }
 
@@ -224,11 +229,12 @@ export default function HomePage() {
         <section id="main" className="min-w-0 px-4 py-7 pb-28 sm:px-6 sm:py-10 lg:px-10 lg:pb-12 xl:px-14">
           <>
               <TabsContent value="overview">{isLandlord ? <LandlordOverview firstName={authUser.firstName} onNavigate={navigateToTab} /> : <StudentOverview firstName={authUser.firstName} onNavigate={navigateToTab} />}</TabsContent>
-              {!isLandlord && <TabsContent value="homes"><PublicListings search={search} setSearch={setSearch} /></TabsContent>}
-              {isLandlord && <TabsContent value="properties"><OwnerListings /></TabsContent>}
+              {!isLandlord && <TabsContent value="homes"><PublicListings search={search} setSearch={setSearch} userId={authUser.id} onOpenConversation={(conversationId) => { setPreferredConversationId(conversationId); navigateToTab("messages"); }} /></TabsContent>}
+              {isLandlord && <TabsContent value="properties"><PropertyManagement /></TabsContent>}
+              {isLandlord && <TabsContent value="listings"><OwnerListings /></TabsContent>}
               {!isLandlord && <TabsContent value="roommates"><RoommatesView currentUserId={authUser.id} /></TabsContent>}
-              <TabsContent value="messages"><MessagesView /></TabsContent>
-              <TabsContent value="profile"><ProfileView user={authUser} onUserUpdated={setAuthUser} onSignedOut={() => setAuthUser(null)} /></TabsContent>
+              <TabsContent value="messages"><ConversationsView key={preferredConversationId ?? "inbox"} userId={authUser.id} preferredConversationId={preferredConversationId} /></TabsContent>
+              <TabsContent value="profile"><ProfileView user={authUser} onUserUpdated={setAuthUser} onSignedOut={() => { setAuthUser(null); setPreferredConversationId(null); }} /></TabsContent>
               <TabsContent value="settings"><SettingsView language={language} theme={theme} t={t} onLanguageChange={setLanguage} onThemeChange={setTheme} /></TabsContent>
           </>
         </section>
@@ -448,12 +454,6 @@ function SectionHeading({ title, copy, action }: { title: string; copy: string; 
 function RoommatesView({ currentUserId }: { currentUserId: number }) {
   const [section, setSection] = useState<"profiles" | "groups">("profiles");
   return <><div className="mb-6 inline-flex rounded-xl bg-secondary p-1" aria-label="Roommate workspace sections"><Button variant={section === "profiles" ? "default" : "ghost"} onClick={() => setSection("profiles")}>Profiles</Button><Button variant={section === "groups" ? "default" : "ghost"} onClick={() => setSection("groups")}>Groups & invitations</Button></div>{section === "profiles" ? <RoommateProfiles /> : <RoommateGroups currentUserId={currentUserId} />}</>;
-}
-
-function MessagesView() {
-  return (
-    <><PageHeading eyebrow="Unavailable" title="Messages" copy="Messaging is not connected to the web application yet. No messages shown here are sent or persisted." /><Card className="mt-8 items-center p-10 text-center"><MessageCircle className="size-8 text-muted-foreground" /><h2 className="font-semibold">Messaging is coming later</h2><p className="max-w-md text-sm text-muted-foreground">The controls remain disabled until the existing messaging API is integrated and tested.</p><div className="flex w-full max-w-md gap-2"><Input aria-label="Message" disabled placeholder="Messaging unavailable" /><Button disabled aria-label="Send message"><Send /></Button></div></Card></>
-  );
 }
 
 function SettingsView({ language, theme, t, onLanguageChange, onThemeChange }: { language: LanguageCode; theme: ThemeMode; t: (key: TranslationKey) => string; onLanguageChange: (language: LanguageCode) => void; onThemeChange: (theme: ThemeMode) => void }) {

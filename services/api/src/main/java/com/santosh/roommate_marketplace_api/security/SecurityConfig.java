@@ -61,6 +61,7 @@ public class SecurityConfig {
                         "/v3/api-docs/**"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/verify-email").permitAll()
+                        .requestMatchers("/api/properties", "/api/properties/**").hasAuthority("ACCOUNT_LANDLORD")
                         .requestMatchers(HttpMethod.GET, "/api/listings/me", "/api/listings/me/**", "/api/listings/*/images/me").hasAuthority("ACCOUNT_LANDLORD")
                         .requestMatchers(HttpMethod.POST, "/api/listings", "/api/listings/*/images").hasAuthority("ACCOUNT_LANDLORD")
                         .requestMatchers(HttpMethod.PUT, "/api/listings/*").hasAuthority("ACCOUNT_LANDLORD")

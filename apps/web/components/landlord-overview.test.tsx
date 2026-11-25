@@ -21,7 +21,7 @@ describe("landlord overview", () => {
     expect(screen.getByText("2 listings")).toBeInTheDocument();
     expect(screen.getByText("North house")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /open my listings/i }));
-    expect(onNavigate).toHaveBeenCalledWith("properties");
+    expect(onNavigate).toHaveBeenCalledWith("listings");
     fireEvent.click(screen.getByRole("button", { name: "Open profile" }));
     expect(onNavigate).toHaveBeenCalledWith("profile");
   });
@@ -32,8 +32,8 @@ describe("landlord overview", () => {
     render(<LandlordOverview firstName="Avery" onNavigate={onNavigate} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Service unavailable");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Start with your first property")).toBeInTheDocument();
+    expect(await screen.findByText("Start with your first listing")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /create a listing/i }));
-    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("properties"));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("listings"));
   });
 });

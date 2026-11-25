@@ -22,6 +22,8 @@ import java.lang.annotation.Target;
                 "DELETE FROM listing_images",
                 "DELETE FROM listing_amenities",
                 "DELETE FROM listings",
+                "DELETE FROM property_units",
+                "DELETE FROM properties",
                 "DELETE FROM email_verification_tokens",
                 "DELETE FROM refresh_tokens",
                 "DELETE FROM user_profiles",

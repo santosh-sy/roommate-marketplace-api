@@ -2,6 +2,7 @@ export const urlViews = [
   "overview",
   "homes",
   "properties",
+  "listings",
   "roommates",
   "messages",
   "profile",
