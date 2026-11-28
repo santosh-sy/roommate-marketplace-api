@@ -135,13 +135,14 @@ describe("public listing UI", () => {
     render(<Harness />);
     await screen.findByText("Campus studio");
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Columbus" } });
+    fireEvent.change(await screen.findByLabelText("State"), { target: { value: "OH" } });
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Columbus" } });
     fireEvent.change(screen.getByLabelText("Minimum rent"), { target: { value: "900" } });
     fireEvent.change(screen.getByLabelText("Maximum rent"), { target: { value: "1500" } });
     fireEvent.change(screen.getByLabelText("Room type"), { target: { value: "STUDIO" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await waitFor(() => expect(listingMocks.getPublicListings).toHaveBeenLastCalledWith(
-      expect.objectContaining({ city: "Columbus", minRent: 900, maxRent: 1500, roomType: "STUDIO", page: 0 }),
+      expect.objectContaining({ city: "Columbus, OH", minRent: 900, maxRent: 1500, roomType: "STUDIO", page: 0 }),
       expect.any(AbortSignal),
     ));
     expect(screen.getByLabelText("Applied filters")).toHaveTextContent("Columbus");
