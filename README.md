@@ -1,14 +1,52 @@
 # Cribby
 
-Cribby is currently a web-only student-housing marketplace. Its supported MVP
-is account/profile management plus public and owner listing workflows.
+Cribby is a web student-housing marketplace for tenants (students) and
+landlords. Students find rooms and subleases, form roommate households and
+request units; landlords manage properties, units, occupants, manually
+recorded rent and maintenance, and can publish vacant units to the public
+Homes search.
 
 ## Monorepo
 
-- `apps/web` - supported responsive web client
+- `apps/web` - supported responsive web client (React, Vinext/Vite)
 - `apps/mobile` - legacy prototype retained in the repository; not a supported client
-- `services/api` - existing Spring Boot API with authentication, listings, favorites, messages, verification, and moderation
-- `docs/research.md` - product and market research that shaped the MVP
+- `services/api` - Spring Boot 3.5 / Java 21 API (PostgreSQL, JWT authentication)
+- `docs/` - product research, audits and analysis
+
+## What the app does
+
+**Everyone:** register as a tenant or a landlord, sign in, reset a forgotten
+password by email link, edit a profile, browse Homes with filters (state/city,
+rent, room type, availability), message listers, and report listings or users.
+
+**Tenants (students):**
+- Publish room and sublease listings with full pricing, lease, amenity and
+  policy details, plus photo uploads (up to 10 per listing). Subleases must
+  state whether landlord approval is required, pending or obtained, and the
+  listing page shows a legal notice.
+- Create roommate profiles and discover other students (your own profile is
+  never listed).
+- Create roommate households (groups), then request a unit with the landlord's
+  join code, or accept a landlord's invitation.
+- See current housing, manually recorded rent, and submit maintenance
+  requests with status updates.
+
+**Landlords:**
+- Manage properties and units, generate unit join codes, invite or approve
+  households, set move-in/move-out dates, and see who is in each unit.
+- Record rent manually (rent is landlord-entered, not bank-verified; its
+  status is derived from amount paid and due date) and triage maintenance
+  requests, including emergencies.
+- Dashboard with units, occupancy, pending requests, outstanding and overdue
+  rent, and open maintenance.
+- Publish a vacant unit to Homes with one click, edit the full listing
+  details, and unpublish or republish it later.
+
+**Admins:** review user/listing reports and manage the approved university
+email domains.
+
+Out of scope for the MVP: email verification, landlord phone verification,
+online rent payments, and native mobile apps.
 
 ## Run Locally on macOS
 
@@ -117,6 +155,20 @@ cd services/api
 The development profile is never selected implicitly. Hibernate validates the
 already initialized/migrated schema and does not create or update it.
 
+Useful development switches (environment variables):
+
+| Variable | Purpose |
+| --- | --- |
+| `REQUIRE_APPROVED_UNIVERSITY_DOMAIN=false` | Allow registering with any email domain (default requires an approved domain such as `osu.edu`) |
+| `RATE_LIMIT_ENABLED=false` | Turn off login/registration rate limits while testing (default: 3 registrations per IP per hour, 5 logins per minute) |
+| `MAIL_HOST` / `MAIL_PORT` | SMTP server for password-reset emails (default `localhost:1025`; run [Mailpit](https://mailpit.axllent.org) and open `http://localhost:8025` to read them) |
+| `APP_FRONTEND_URL` | Web origin used in password-reset links (default `http://localhost:5173`) |
+| `APP_BASE_URL` | Public API origin, used in uploaded-photo URLs (default `http://localhost:8080`) |
+| `CORS_ALLOWED_ORIGINS` | Extra comma-separated web origins allowed by CORS (localhost origins are always allowed) |
+
+The API reads `PORT` (default 8080). Run tests from a shell without these
+variables exported, or unset `SPRING_PROFILES_ACTIVE` first.
+
 The Gradle wrapper downloads the required Gradle version and starts the API at
 `http://localhost:8080`. Check it from another terminal with:
 
@@ -141,13 +193,61 @@ sign in with that account. The website uses the API at
 when testing against another API environment. Never commit database passwords,
 JWT secrets, or real user credentials.
 
+## Database
+
+`services/api/src/main/resources/db/local-init.sql` is the complete,
+idempotent schema for a new database. `db/manual-migrations/` holds the same
+changes as dated files for upgrading an existing database, and `db/README.md`
+explains the order, how to promote the first admin, and how to wipe test data.
+There is no admin signup: register a normal account, then run
+`UPDATE users SET role = 'ADMIN' WHERE email = '...';`.
+
+Uploaded listing photos are stored in PostgreSQL (`listing_image_files`), so
+they survive redeploys on hosts with ephemeral disks. Images must be JPEG, PNG
+or WebP and at most 3 MB; the web app resizes large photos before uploading.
+
+## Tests
+
+```bash
+cd services/api && ./gradlew test      # backend (H2 in-memory, "test" profile)
+cd apps/web && npm test                # web (Vitest)
+cd apps/web && npx tsc --noEmit && npx eslint app components lib
+```
+
+## Deploying (Railway API + Cloudflare web)
+
+**API on Railway** (`services/api` has a `Dockerfile`):
+
+1. Create a Postgres service and run `local-init.sql` against it once
+   (`psql "<public connection string>" -v ON_ERROR_STOP=1 -f services/api/src/main/resources/db/local-init.sql`).
+2. Create a service from this repo with root directory `services/api`.
+3. Set variables: `DATABASE_URL` (`jdbc:postgresql://HOST:PORT/DB`),
+   `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JPA_DDL_AUTO=validate`,
+   `JWT_SECRET` (long random string), `APP_BASE_URL` (the API's public https
+   URL), `APP_FRONTEND_URL` and `CORS_ALLOWED_ORIGINS` (the Cloudflare site's
+   https URL), and for the free tier
+   `JAVA_TOOL_OPTIONS=-Xmx300m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC`.
+   Keep rate limiting on. Set SMTP variables if password-reset email is needed.
+4. Generate a public domain and check `/api/health`.
+
+**Web on Cloudflare:** set `NEXT_PUBLIC_API_BASE_URL` to the API's public URL
+at build time (it is compiled in), then deploy `apps/web` with the existing
+wrangler configuration.
+
+Never commit secrets: `.env*` files are git-ignored, and all credentials come
+from environment variables.
+
 ## Responsive navigation and settings
 
 Cribby's signed-in workspace keeps the same destinations on desktop and
-mobile-width browsers: Overview, Homes, Roommates, Messages, Properties,
-Profile, and Settings. Desktop
-uses a persistent sidebar, while phone-size browsers use a fixed bottom tab
-bar so the full menu remains reachable without horizontal scrolling.
+mobile-width browsers. Desktop uses a persistent sidebar, while phone-size
+browsers use a fixed bottom tab bar so the full menu remains reachable without
+horizontal scrolling.
+
+- Tenants: Overview, Homes, Units (your listings), Roommates, My housing,
+  Messages, Profile, Settings
+- Landlords: Portfolio, My listings, Homes, Messages, Profile, Settings
+- Admins additionally see Admin
 
 Settings are stored on the current device rather than in the account record:
 
@@ -176,10 +276,11 @@ seconds, and preserves a retryable session during temporary outages. Logout
 clears local UI immediately and performs bounded server revocation. Tokens stay
 tab-scoped in `sessionStorage`; a new independent tab is signed out.
 
-Profiles and public/owner listings are persisted through the API. Roommate
-matching, household groups, messaging, connections, inquiries, and tours are
-not implemented in the supported web MVP and are disabled or labeled as sample
-content rather than reporting success.
+Account type (tenant or landlord) is chosen at registration. Landlord-only
+endpoints live under `/api/landlord/**`, tenant-only ones under
+`/api/tenant/**`, and admin endpoints under `/api/admin/**`. Profiles,
+listings, photos, households, occupancy, rent, maintenance, messages and
+reports are all persisted through the API.
 
 Swagger/OpenAPI is disabled by default and enabled only when the explicit
 `dev` Spring profile is selected.
@@ -191,7 +292,7 @@ Swagger/OpenAPI is disabled by default and enabled only when the explicit
 No known exploitable issue was found in the tested registration, login,
 authenticated-profile, refresh, password-validation, or logout path. This is a
 targeted application review, not a proof that the system has no vulnerabilities.
-The application remains local-only and has not been deployed publicly.
+The review predates the landlord/tenant features and the first public deployment; re-run it before relying on it.
 
 ### Checks completed
 
