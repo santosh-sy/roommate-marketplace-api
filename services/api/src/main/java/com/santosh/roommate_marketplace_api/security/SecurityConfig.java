@@ -69,14 +69,19 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/login",
                                 "/api/auth/refresh",
-                                "/api/auth/logout"
+                                "/api/auth/logout",
+                                "/api/auth/forgot-password",
+                                "/api/auth/reset-password"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/users/*/public-profile").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/roommate-profiles/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/roommate-profiles", "/api/roommate-profiles/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/listings", "/api/listings/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/listings/*/images").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/listings/*/images/*/file").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/landlord/**").hasRole("LANDLORD")
+                        .requestMatchers("/api/tenant/**").hasRole("TENANT")
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

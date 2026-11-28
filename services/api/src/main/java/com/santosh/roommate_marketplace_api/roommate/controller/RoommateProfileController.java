@@ -30,12 +30,13 @@ public class RoommateProfileController {
     }
 
     @GetMapping
-    public PagedResponse<RoommateProfileResponse> discover(
+    public PagedResponse<RoommateProfileResponse> discover(Authentication auth,
             @RequestParam(required = false) String city, @RequestParam(required = false) String university,
             @RequestParam(required = false) BigDecimal budgetMin, @RequestParam(required = false) BigDecimal budgetMax,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate moveInBy,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "12") int size) {
-        return service.discover(city, university, budgetMin, budgetMax, moveInBy, page, size);
+        String excludedEmail = auth != null && auth.isAuthenticated() ? auth.getName() : null;
+        return service.discover(city, university, budgetMin, budgetMax, moveInBy, page, size, excludedEmail);
     }
 
     @GetMapping("/{userId}")

@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell, Building2, ChevronDown, Globe2, Home, KeyRound,
   LoaderCircle, LockKeyhole, LogOut, Mail, MessageCircle, Monitor,
-  Moon, Palette, Send, Settings2,
+  Moon, Palette, Settings2,
   ShieldCheck, Sparkles, Sun, UserRound, UsersRound, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +29,10 @@ import { PublicListings } from "@/components/public-listings";
 import { OwnerListings } from "@/components/owner-listings";
 import { RoommateProfiles } from "@/components/roommate-profiles";
 import { RoommateGroups } from "@/components/roommate-groups";
+import { LandlordWorkspace } from "@/components/landlord-workspace";
+import { Tenancy } from "@/components/tenancy";
+import { Messages } from "@/components/messages";
+import { AdminPanel } from "@/components/admin-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Toaster } from "@/components/ui/sonner";
@@ -47,12 +51,14 @@ import {
   type UrlView,
 } from "@/lib/navigation";
 
-type StudentTab = "overview" | "homes" | "properties" | "roommates" | "messages" | "profile" | "settings";
+type StudentTab = "overview" | "homes" | "properties" | "roommates" | "tenancy" | "landlord" | "admin" | "messages" | "profile" | "settings";
 type AppTab = StudentTab;
 
 type NavItem = {
   value: AppTab;
-  labelKey: TranslationKey;
+  labelKey?: TranslationKey;
+  /** Plain label for items without a translation key. */
+  label?: string;
   mobileLabelKey?: TranslationKey;
   icon: typeof Home;
 };
@@ -62,6 +68,16 @@ const studentNav: readonly NavItem[] = [
   { value: "homes", labelKey: "homes", mobileLabelKey: "mobileSearch", icon: Building2 },
   { value: "properties", labelKey: "properties", mobileLabelKey: "mobileUnits", icon: KeyRound },
   { value: "roommates", labelKey: "roommates", mobileLabelKey: "mobileMates", icon: UsersRound },
+  { value: "tenancy", label: "My housing", icon: Building2 },
+  { value: "messages", labelKey: "messages", mobileLabelKey: "mobileChats", icon: MessageCircle },
+  { value: "profile", labelKey: "profile", icon: UserRound },
+  { value: "settings", labelKey: "settings", icon: Settings2 },
+];
+
+const landlordNav: readonly NavItem[] = [
+  { value: "landlord", label: "Portfolio", icon: Building2 },
+  { value: "properties", label: "My listings", icon: KeyRound },
+  { value: "homes", label: "Homes", icon: Home },
   { value: "messages", labelKey: "messages", mobileLabelKey: "mobileChats", icon: MessageCircle },
   { value: "profile", labelKey: "profile", icon: UserRound },
   { value: "settings", labelKey: "settings", icon: Settings2 },
@@ -86,11 +102,21 @@ export default function HomePage() {
   const [search, setSearch] = useState(() => typeof window === "undefined" ? "" : new URL(window.location.href).searchParams.get("keyword") ?? "");
 
   const t = (key: TranslationKey) => translate(language, key);
-  const nav = studentNav.map((item) => ({
-    ...item,
-    label: t(item.labelKey),
-    mobileLabel: t(item.mobileLabelKey ?? item.labelKey),
-  }));
+  const isLandlord = authUser?.accountType === "LANDLORD";
+  const isAdmin = authUser?.role === "ADMIN";
+  const baseNav = isLandlord ? landlordNav : studentNav;
+  const nav = (isAdmin ? [...baseNav, { value: "admin" as const, label: "Admin", icon: ShieldCheck }] : baseNav).map((item) => {
+    const text = item.label ?? (item.labelKey ? t(item.labelKey) : item.value);
+    return {
+      ...item,
+      label: text,
+      mobileLabel: item.mobileLabelKey ? t(item.mobileLabelKey) : text,
+    };
+  });
+  // Landlords only see their own workspace; tenants never see it.
+  const visibleTab: AppTab = isLandlord
+    ? (["landlord", "properties", "homes", "messages", "profile", "settings", "admin"].includes(activeTab) && (activeTab !== "admin" || isAdmin) ? activeTab : "landlord")
+    : (activeTab === "landlord" || (activeTab === "admin" && !isAdmin) ? "overview" : activeTab);
 
   const navigateToTab = useCallback((tab: AppTab, mode: "push" | "replace" = "push") => {
     if (isUrlView(tab)) writeViewToHistory(tab, mode);
@@ -197,15 +223,18 @@ export default function HomePage() {
       <Toaster position="top-center" richColors />
       <Header user={authUser} t={t} onOpenProfile={() => navigateToTab("profile")} onOpenSettings={() => navigateToTab("settings")} onSignOut={signOut} />
 
-      <Tabs value={activeTab} onValueChange={(value) => navigateToTab(value as AppTab)} className="mx-auto max-w-[1440px] gap-0 lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
-        <Sidebar nav={nav} activeTab={activeTab} t={t} onChange={navigateToTab} />
+      <Tabs value={visibleTab} onValueChange={(value) => navigateToTab(value as AppTab)} className="mx-auto max-w-[1440px] gap-0 lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
+        <Sidebar nav={nav} activeTab={visibleTab} t={t} onChange={navigateToTab} />
         <section id="main" className="min-w-0 px-4 py-7 pb-28 sm:px-6 sm:py-10 lg:px-10 lg:pb-12 xl:px-14">
           <>
               <TabsContent value="overview"><StudentOverview firstName={authUser.firstName} onNavigate={navigateToTab} /></TabsContent>
               <TabsContent value="homes"><PublicListings search={search} setSearch={setSearch} /></TabsContent>
               <TabsContent value="properties"><OwnerListings /></TabsContent>
               <TabsContent value="roommates"><RoommatesView currentUserId={authUser.id} /></TabsContent>
-              <TabsContent value="messages"><MessagesView /></TabsContent>
+              <TabsContent value="tenancy"><Tenancy /></TabsContent>
+              <TabsContent value="landlord"><LandlordWorkspace /></TabsContent>
+              <TabsContent value="messages"><Messages currentUserId={authUser.id} /></TabsContent>
+              <TabsContent value="admin"><AdminPanel /></TabsContent>
               <TabsContent value="profile"><ProfileView user={authUser} onUserUpdated={setAuthUser} onSignedOut={() => setAuthUser(null)} /></TabsContent>
               <TabsContent value="settings"><SettingsView language={language} theme={theme} t={t} onLanguageChange={setLanguage} onThemeChange={setTheme} /></TabsContent>
           </>
@@ -222,6 +251,7 @@ function LoadingScreen({ error, onRetry }: { error?: string; onRetry?: () => voi
 
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [accountType, setAccountType] = useState<"TENANT" | "LANDLORD">("TENANT");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -260,8 +290,9 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) =
         lastName: String(data.get("lastName")),
         email: String(data.get("email")),
         password,
-        universityName: String(data.get("universityName")),
-        userType: String(data.get("userType")) as CribbyUser["userType"],
+        universityName: accountType === "TENANT" ? String(data.get("universityName")) : undefined,
+        userType: accountType === "TENANT" ? String(data.get("userType")) as CribbyUser["userType"] : "OTHER",
+        accountType,
       });
       onAuthenticated(auth.user);
       toast.success("Your Cribby account is ready");
@@ -286,7 +317,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: CribbyUser) =
           <div className="flex items-center gap-2 lg:hidden"><span className="grid size-9 place-items-center rounded-xl bg-primary text-white"><Home className="size-4.5" /></span><span className="font-semibold">Cribby</span></div>
           <div className="mt-8 lg:mt-0"><p className="text-sm font-medium text-primary">Welcome to Cribby</p><h2 className="mt-2 text-3xl font-semibold tracking-[-.045em]">{mode === "login" ? "Sign in to your account." : "Create your account."}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{mode === "login" ? "Use the email and password registered with Cribby." : "Your email acts as your username. Passwords are hashed by the API before storage."}</p></div>
           <div className="mt-7 grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label="Authentication mode"><button type="button" role="tab" aria-selected={mode === "login"} onClick={() => { setMode("login"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Sign in</button><button type="button" role="tab" aria-selected={mode === "register"} onClick={() => { setMode("register"); setError(""); }} className={`h-10 rounded-lg text-sm font-medium transition ${mode === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Create account</button></div>
-          {mode === "login" ? <form className="mt-7 space-y-5" onSubmit={submitLogin}><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /><AuthField label="Password" name="password" type="password" autoComplete="current-password" minLength={8} placeholder="Your password" icon={<LockKeyhole />} /><AuthError message={error} /><Button disabled={submitting} className="h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Signing in…</> : "Sign in"}</Button></form> : <form className="mt-7 grid gap-4 sm:grid-cols-2" onSubmit={submitRegistration}><AuthField label="First name" name="firstName" autoComplete="given-name" minLength={2} placeholder="Jordan" /><AuthField label="Last name" name="lastName" autoComplete="family-name" minLength={2} placeholder="Lee" /><div className="sm:col-span-2"><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /></div><div><Label htmlFor="userType">I am a</Label><select id="userType" name="userType" defaultValue="STUDENT" className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><option value="STUDENT">Current student</option><option value="INCOMING_STUDENT">Incoming student</option><option value="ALUMNI">Alumni</option><option value="OTHER">Other</option></select></div><AuthField label="University" name="universityName" autoComplete="organization" placeholder="Ohio State" /><AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={12} placeholder="12+ characters" icon={<LockKeyhole />} /><AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} placeholder="Repeat password" icon={<LockKeyhole />} /><div className="sm:col-span-2"><AuthError message={error} /><Button disabled={submitting} className="mt-1 h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Creating account…</> : "Create account"}</Button></div></form>}
+          {mode === "login" ? <form className="mt-7 space-y-5" onSubmit={submitLogin}><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /><AuthField label="Password" name="password" type="password" autoComplete="current-password" minLength={8} placeholder="Your password" icon={<LockKeyhole />} /><a href="/reset-password" className="block text-sm font-medium text-primary hover:underline">Forgot your password?</a><AuthError message={error} /><Button disabled={submitting} className="h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Signing in…</> : "Sign in"}</Button></form> : <form className="mt-7 grid gap-4 sm:grid-cols-2" onSubmit={submitRegistration}><AuthField label="First name" name="firstName" autoComplete="given-name" minLength={2} placeholder="Jordan" /><AuthField label="Last name" name="lastName" autoComplete="family-name" minLength={2} placeholder="Lee" /><div className="sm:col-span-2"><AuthField label="Email address" name="email" type="email" autoComplete="email" placeholder="you@university.edu" icon={<Mail />} /></div><div className="sm:col-span-2"><Label htmlFor="accountType">I want to</Label><select id="accountType" name="accountType" value={accountType} onChange={(event) => setAccountType(event.target.value as "TENANT" | "LANDLORD")} className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><option value="TENANT">Find housing or roommates (tenant)</option><option value="LANDLORD">Manage rental properties (landlord)</option></select></div>{accountType === "TENANT" && <><div><Label htmlFor="userType">I am a</Label><select id="userType" name="userType" defaultValue="STUDENT" className="mt-2 h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><option value="STUDENT">Current student</option><option value="INCOMING_STUDENT">Incoming student</option><option value="ALUMNI">Alumni</option><option value="OTHER">Other</option></select></div><AuthField label="University" name="universityName" autoComplete="organization" placeholder="Ohio State" /></>}<AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={12} placeholder="12+ characters" icon={<LockKeyhole />} /><AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} placeholder="Repeat password" icon={<LockKeyhole />} /><div className="sm:col-span-2"><AuthError message={error} /><Button disabled={submitting} className="mt-1 h-12 w-full rounded-full text-base">{submitting ? <><LoaderCircle className="animate-spin" />Creating account…</> : "Create account"}</Button></div></form>}
           <div className="mt-7 flex items-start gap-2 rounded-xl border border-border bg-secondary/50 p-3 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" /><span>Connected to the Spring API at <code className="font-medium text-foreground">{getApiBaseUrl()}</code>. Authentication is rate-limited and passwords are BCrypt-hashed by the server.</span></div>
         </div>
       </section>
@@ -398,12 +429,6 @@ function SectionHeading({ title, copy, action }: { title: string; copy: string; 
 function RoommatesView({ currentUserId }: { currentUserId: number }) {
   const [section, setSection] = useState<"profiles" | "groups">("profiles");
   return <><div className="mb-6 inline-flex rounded-xl bg-secondary p-1" aria-label="Roommate workspace sections"><Button variant={section === "profiles" ? "default" : "ghost"} onClick={() => setSection("profiles")}>Profiles</Button><Button variant={section === "groups" ? "default" : "ghost"} onClick={() => setSection("groups")}>Groups & invitations</Button></div>{section === "profiles" ? <RoommateProfiles /> : <RoommateGroups currentUserId={currentUserId} />}</>;
-}
-
-function MessagesView() {
-  return (
-    <><PageHeading eyebrow="Unavailable" title="Messages" copy="Messaging is not connected to the web application yet. No messages shown here are sent or persisted." /><Card className="mt-8 items-center p-10 text-center"><MessageCircle className="size-8 text-muted-foreground" /><h2 className="font-semibold">Messaging is coming later</h2><p className="max-w-md text-sm text-muted-foreground">The controls remain disabled until the existing messaging API is integrated and tested.</p><div className="flex w-full max-w-md gap-2"><Input aria-label="Message" disabled placeholder="Messaging unavailable" /><Button disabled aria-label="Send message"><Send /></Button></div></Card></>
-  );
 }
 
 function SettingsView({ language, theme, t, onLanguageChange, onThemeChange }: { language: LanguageCode; theme: ThemeMode; t: (key: TranslationKey) => string; onLanguageChange: (language: LanguageCode) => void; onThemeChange: (theme: ThemeMode) => void }) {

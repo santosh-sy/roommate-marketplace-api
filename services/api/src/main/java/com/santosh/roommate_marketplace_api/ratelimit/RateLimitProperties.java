@@ -51,6 +51,7 @@ public class RateLimitProperties {
         defaults.put("register", new Limit(3, Duration.ofHours(1)));
         defaults.put("refresh", new Limit(20, Duration.ofMinutes(1)));
         defaults.put("verification-email", new Limit(3, Duration.ofHours(1)));
+        defaults.put("password-reset", new Limit(5, Duration.ofHours(1)));
         defaults.put("reports", new Limit(5, Duration.ofHours(1)));
         defaults.put("conversations", new Limit(10, Duration.ofDays(1)));
         defaults.put("messages", new Limit(30, Duration.ofMinutes(1)));

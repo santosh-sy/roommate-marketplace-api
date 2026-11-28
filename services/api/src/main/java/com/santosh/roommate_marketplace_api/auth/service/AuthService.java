@@ -10,6 +10,8 @@ import com.santosh.roommate_marketplace_api.security.JwtService;
 import com.santosh.roommate_marketplace_api.user.dto.CurrentUserResponse;
 import com.santosh.roommate_marketplace_api.user.entity.User;
 import com.santosh.roommate_marketplace_api.user.entity.UserProfile;
+import com.santosh.roommate_marketplace_api.university.service.UniversityDomainService;
+import com.santosh.roommate_marketplace_api.user.entity.AccountType;
 import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -26,19 +28,22 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final UniversityDomainService universityDomainService;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
             JwtService jwtService,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+            UniversityDomainService universityDomainService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.universityDomainService = universityDomainService;
     }
 
     @Transactional
@@ -46,6 +51,11 @@ public class AuthService {
         String normalizedEmail = request.email().trim().toLowerCase();
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new BadRequestException("An account with this email already exists");
+        }
+
+        AccountType accountType = request.accountType() == null ? AccountType.TENANT : request.accountType();
+        if (accountType == AccountType.TENANT) {
+            universityDomainService.assertTenantEmailAllowed(normalizedEmail);
         }
 
         User user = new User();
@@ -58,6 +68,7 @@ public class AuthService {
         user.setBio(trimToNull(request.bio()));
         user.setGender(trimToNull(request.gender()));
         user.setUserType(request.userType() == null ? UserType.OTHER : request.userType());
+        user.setAccountType(accountType);
 
         UserProfile profile = new UserProfile();
         profile.setDisplayName(user.getFirstName() + " " + user.getLastName());

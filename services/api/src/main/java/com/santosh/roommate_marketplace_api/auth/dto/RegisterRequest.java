@@ -1,5 +1,6 @@
 package com.santosh.roommate_marketplace_api.auth.dto;
 
+import com.santosh.roommate_marketplace_api.user.entity.AccountType;
 import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -37,8 +38,25 @@ public record RegisterRequest(
         @Size(max = 40)
         String gender,
 
-        UserType userType
+        UserType userType,
+
+        AccountType accountType
 ) {
+    /** Backwards-compatible constructor: omitted account type registers a tenant. */
+    public RegisterRequest(
+            String firstName,
+            String lastName,
+            String email,
+            String password,
+            String phoneNumber,
+            String universityName,
+            String bio,
+            String gender,
+            UserType userType
+    ) {
+        this(firstName, lastName, email, password, phoneNumber, universityName, bio, gender, userType, null);
+    }
+
     @Override
     public String toString() {
         return "RegisterRequest[firstName=" + firstName
@@ -50,6 +68,7 @@ public record RegisterRequest(
                 + ", bio=" + bio
                 + ", gender=" + gender
                 + ", userType=" + userType
+                + ", accountType=" + accountType
                 + "]";
     }
 }

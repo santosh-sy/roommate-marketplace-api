@@ -24,6 +24,9 @@ vi.mock("@/components/roommate-profiles", () => ({
 vi.mock("@/components/roommate-groups", () => ({
   RoommateGroups: () => <h1>My roommate groups</h1>,
 }));
+vi.mock("@/components/messages", () => ({
+  Messages: () => <h1>Messages</h1>,
+}));
 
 import HomePage from "./page";
 
@@ -155,7 +158,7 @@ describe("persistent profile workflow", () => {
 afterEach(cleanup);
 
 describe("URL-driven workspace navigation", () => {
-  it("does not expose manager identity or fake roommate and message mutations", async () => {
+  it("does not expose manager identity or fake roommate mutations", async () => {
     window.history.replaceState({}, "", "/?view=roommates");
     authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: authenticated });
     render(<HomePage />);
@@ -168,7 +171,7 @@ describe("URL-driven workspace navigation", () => {
       window.history.pushState({}, "", "/?view=messages");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(await screen.findByRole("button", { name: "Send message" })).toBeDisabled();
+    expect(await screen.findByRole("heading", { name: "Messages" })).toBeInTheDocument();
   });
 
   it("restores the requested view without resetting it during session restoration", async () => {

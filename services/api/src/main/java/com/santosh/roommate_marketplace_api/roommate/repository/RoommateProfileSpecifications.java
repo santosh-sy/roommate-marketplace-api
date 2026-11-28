@@ -17,9 +17,18 @@ public final class RoommateProfileSpecifications {
 
     public static Specification<UserProfile> discover(String city, String university,
             BigDecimal budgetMin, BigDecimal budgetMax, LocalDate moveInBy) {
+        return discover(city, university, budgetMin, budgetMax, moveInBy, null);
+    }
+
+    public static Specification<UserProfile> discover(String city, String university,
+            BigDecimal budgetMin, BigDecimal budgetMax, LocalDate moveInBy, String excludedEmail) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.isTrue(root.get("roommateProfileVisible")));
+            if (excludedEmail != null && !excludedEmail.isBlank()) {
+                predicates.add(cb.notEqual(cb.lower(root.get("user").<String>get("email")),
+                        excludedEmail.trim().toLowerCase(Locale.ROOT)));
+            }
 
             if (city != null) {
                 predicates.add(cb.equal(cb.lower(root.<String>get("city")), city.toLowerCase(Locale.ROOT)));

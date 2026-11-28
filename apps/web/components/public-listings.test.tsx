@@ -54,6 +54,10 @@ function Harness() {
 
 import React from "react";
 
+vi.mock("@/components/contact-panel", () => ({
+  ContactPanel: () => <button type="button">Message the lister</button>,
+}));
+
 beforeEach(() => {
   window.history.replaceState({}, "", "/?view=homes&campaign=fall");
   listingMocks.getPublicListings.mockReset().mockResolvedValue(page([listing]));
@@ -115,7 +119,7 @@ describe("public listing UI", () => {
   it("shows empty results", async () => {
     listingMocks.getPublicListings.mockResolvedValue(page([]));
     render(<Harness />);
-    expect(await screen.findByText("No homes match these filters")).toBeInTheDocument();
+    expect(await screen.findByText("No homes are listed yet")).toBeInTheDocument();
   });
 
   it("shows an API failure and retries", async () => {
@@ -155,7 +159,7 @@ describe("public listing UI", () => {
     expect(window.location.search).toContain("campaign=fall");
     expect(window.location.search).toContain("listing=12");
     expect(screen.queryByText(/exact address/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /contact owner/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /message the lister/i })).toBeEnabled();
     expect(screen.getByRole("heading", { name: "Pricing breakdown" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "About this home" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Lease and availability" })).toBeInTheDocument();

@@ -6,6 +6,8 @@ export type CribbyUser = {
   phoneNumber?: string | null;
   universityName?: string | null;
   userType: "STUDENT" | "ALUMNI" | "INCOMING_STUDENT" | "OTHER";
+  accountType?: "TENANT" | "LANDLORD";
+  role?: "USER" | "ADMIN";
   profilePhotoUrl?: string | null;
   bio?: string | null;
   gender?: string | null;
@@ -29,6 +31,7 @@ export type RegisterPayload = {
   password: string;
   universityName?: string;
   userType: CribbyUser["userType"];
+  accountType?: "TENANT" | "LANDLORD";
 };
 
 export type SessionRestoreResult =
@@ -116,7 +119,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 
-function jsonHeaders(headers?: HeadersInit) {
+function jsonHeaders(headers?: HeadersInit, body?: BodyInit | null) {
+  // Multipart bodies need the browser to set the Content-Type (with its boundary).
+  if (typeof FormData !== "undefined" && body instanceof FormData) return { Accept: "application/json", ...headers };
   return { Accept: "application/json", "Content-Type": "application/json", ...headers };
 }
 
@@ -163,7 +168,7 @@ export async function authenticatedRequest<T>(path: string, options: RequestInit
   const epoch = sessionEpoch;
   const send = (accessToken: string) => fetchResponse(path, {
     ...options,
-    headers: jsonHeaders({ ...options.headers, Authorization: `Bearer ${accessToken}` }),
+    headers: jsonHeaders({ ...options.headers, Authorization: `Bearer ${accessToken}` }, options.body),
   });
 
   let response = await send(session.accessToken);

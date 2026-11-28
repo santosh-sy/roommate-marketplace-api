@@ -7,6 +7,7 @@ import com.santosh.roommate_marketplace_api.listing.dto.ListingSearchCriteria;
 import com.santosh.roommate_marketplace_api.listing.dto.ListingStatusUpdateRequest;
 import com.santosh.roommate_marketplace_api.listing.dto.OwnerListingResponse;
 import com.santosh.roommate_marketplace_api.listing.entity.GenderPreference;
+import com.santosh.roommate_marketplace_api.listing.entity.ListingType;
 import com.santosh.roommate_marketplace_api.listing.entity.RoomType;
 import com.santosh.roommate_marketplace_api.listing.service.ListingService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -60,6 +61,7 @@ public class ListingController {
             @RequestParam(required = false) BigDecimal minRent,
             @RequestParam(required = false) RoomType roomType,
             @RequestParam(required = false) GenderPreference genderPreference,
+            @RequestParam(required = false) ListingType listingType,
             @RequestParam(required = false) LocalDate availableFrom,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer page,
@@ -80,7 +82,8 @@ public class ListingController {
                 genderPreference,
                 availableFrom,
                 keyword,
-                excludedOwnerId
+                excludedOwnerId,
+                listingType
         );
         return listingService.searchAvailableListings(criteria, page, size, sort);
     }

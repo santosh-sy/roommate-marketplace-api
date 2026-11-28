@@ -43,10 +43,17 @@ public record ListingResponse(
         RoomType roomType,
         GenderPreference genderPreference,
         ListingStatus status,
+        ListingType listingType,
+        LandlordApproval landlordApproval,
+        String approvalNotes,
+        String legalNotice,
         ListingOwnerSummary listedBy,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
+    public static final String LEGAL_NOTICE =
+            "Cribby does not grant permission to rent or sublet. Confirm landlord approval and local requirements yourself.";
+
     public static ListingResponse from(Listing listing) {
         return new ListingResponse(
                 listing.getId(),
@@ -84,6 +91,10 @@ public record ListingResponse(
                 listing.getRoomType(),
                 listing.getGenderPreference(),
                 listing.getStatus(),
+                listing.getListingType(),
+                listing.getLandlordApproval(),
+                listing.getApprovalNotes(),
+                LEGAL_NOTICE,
                 ListingOwnerSummary.from(listing.getOwner()),
                 listing.getCreatedAt(),
                 listing.getUpdatedAt()

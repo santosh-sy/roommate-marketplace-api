@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("view query parsing", () => {
-  it.each(["overview", "homes", "properties", "roommates", "messages", "profile", "settings"] as const)(
+  it.each(["overview", "homes", "properties", "roommates", "tenancy", "landlord", "admin", "messages", "profile", "settings"] as const)(
     "accepts the supported %s view",
     (view) => expect(parseView(`?view=${view}`)).toBe(view),
   );

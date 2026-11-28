@@ -47,6 +47,10 @@ public class User extends BaseEntity {
     @Column(nullable = false, length = 30)
     private Role role = Role.USER;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_type", nullable = false, length = 20)
+    private AccountType accountType = AccountType.TENANT;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified = false;
 
@@ -225,6 +229,14 @@ public class User extends BaseEntity {
 
     public void setGender(String gender) {
         this.gender = gender;
+    }
+
+    public AccountType getAccountType() {
+        return accountType;
+    }
+
+    public void setAccountType(AccountType accountType) {
+        this.accountType = accountType == null ? AccountType.TENANT : accountType;
     }
 
     public Role getRole() {

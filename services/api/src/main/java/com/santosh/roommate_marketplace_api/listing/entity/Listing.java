@@ -146,6 +146,24 @@ public class Listing extends BaseEntity {
     @JsonIgnore
     private String exactAddress;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "listing_type", nullable = false, length = 20)
+    private ListingType listingType = ListingType.ROOM_AVAILABLE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "landlord_approval", nullable = false, length = 30)
+    private LandlordApproval landlordApproval = LandlordApproval.NOT_DISCLOSED;
+
+    @Column(name = "approval_notes", length = 500)
+    private String approvalNotes;
+
+    /** Optional links to the lister's household and unit. Validated by ListingDisclosureService. */
+    @Column(name = "household_id")
+    private Long householdId;
+
+    @Column(name = "unit_id")
+    private Long unitId;
+
     @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ListingImage> images = new ArrayList<>();
 
@@ -299,6 +317,21 @@ public class Listing extends BaseEntity {
     public void setExactAddress(String exactAddress) {
         this.exactAddress = exactAddress;
     }
+
+    public ListingType getListingType() { return listingType; }
+    public void setListingType(ListingType listingType) {
+        this.listingType = listingType == null ? ListingType.ROOM_AVAILABLE : listingType;
+    }
+    public LandlordApproval getLandlordApproval() { return landlordApproval; }
+    public void setLandlordApproval(LandlordApproval landlordApproval) {
+        this.landlordApproval = landlordApproval == null ? LandlordApproval.NOT_DISCLOSED : landlordApproval;
+    }
+    public String getApprovalNotes() { return approvalNotes; }
+    public void setApprovalNotes(String approvalNotes) { this.approvalNotes = approvalNotes; }
+    public Long getHouseholdId() { return householdId; }
+    public void setHouseholdId(Long householdId) { this.householdId = householdId; }
+    public Long getUnitId() { return unitId; }
+    public void setUnitId(Long unitId) { this.unitId = unitId; }
 
     public List<ListingImage> getImages() {
         return images;
