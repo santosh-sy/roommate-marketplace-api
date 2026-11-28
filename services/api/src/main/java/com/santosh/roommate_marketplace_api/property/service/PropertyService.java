@@ -1,5 +1,6 @@
 package com.santosh.roommate_marketplace_api.property.service;
 
+import com.santosh.roommate_marketplace_api.audit.AuditService;
 import com.santosh.roommate_marketplace_api.common.exception.BadRequestException;
 import com.santosh.roommate_marketplace_api.common.exception.ConflictException;
 import com.santosh.roommate_marketplace_api.common.exception.ResourceNotFoundException;
@@ -7,162 +8,206 @@ import com.santosh.roommate_marketplace_api.property.dto.PropertyRequest;
 import com.santosh.roommate_marketplace_api.property.dto.PropertyResponse;
 import com.santosh.roommate_marketplace_api.property.dto.UnitRequest;
 import com.santosh.roommate_marketplace_api.property.dto.UnitResponse;
+import com.santosh.roommate_marketplace_api.property.entity.OccupancyStatus;
 import com.santosh.roommate_marketplace_api.property.entity.Property;
 import com.santosh.roommate_marketplace_api.property.entity.PropertyStatus;
 import com.santosh.roommate_marketplace_api.property.entity.Unit;
 import com.santosh.roommate_marketplace_api.property.entity.UnitStatus;
+import com.santosh.roommate_marketplace_api.property.repository.OccupancyRepository;
 import com.santosh.roommate_marketplace_api.property.repository.PropertyRepository;
 import com.santosh.roommate_marketplace_api.property.repository.UnitRepository;
 import com.santosh.roommate_marketplace_api.user.entity.User;
-import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.util.List;
-import java.util.Locale;
 
+/** Landlord-side property and unit management. Every lookup is scoped to the signed-in landlord. */
 @Service
 public class PropertyService {
+
+    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int CODE_LENGTH = 8;
+
     private final PropertyRepository properties;
     private final UnitRepository units;
+    private final OccupancyRepository occupancies;
     private final UserRepository users;
+    private final AuditService audit;
+    private final SecureRandom random = new SecureRandom();
 
-    public PropertyService(PropertyRepository properties, UnitRepository units, UserRepository users) {
+    public PropertyService(
+            PropertyRepository properties,
+            UnitRepository units,
+            OccupancyRepository occupancies,
+            UserRepository users,
+            AuditService audit
+    ) {
         this.properties = properties;
         this.units = units;
+        this.occupancies = occupancies;
         this.users = users;
+        this.audit = audit;
     }
 
     @Transactional
-    public PropertyResponse create(String email, PropertyRequest request) {
-        User landlord = requireLandlord(email);
+    public PropertyResponse createProperty(String email, PropertyRequest request) {
+        User landlord = landlord(email);
         Property property = new Property();
         property.setLandlord(landlord);
         apply(property, request);
-        return PropertyResponse.from(properties.saveAndFlush(property));
+        property.setStatus(PropertyStatus.ACTIVE);
+        properties.save(property);
+        audit.record(landlord.getId(), "PROPERTY_CREATED", "PROPERTY", property.getId(), property.getName());
+        return PropertyResponse.from(property, 0);
     }
 
     @Transactional(readOnly = true)
-    public List<PropertyResponse> mine(String email) {
-        User landlord = requireLandlord(email);
-        return properties.findAllByLandlordIdOrderByCreatedAtDesc(landlord.getId())
-                .stream().map(PropertyResponse::from).toList();
+    public List<PropertyResponse> listProperties(String email) {
+        User landlord = landlord(email);
+        return properties.findByLandlordIdOrderByCreatedAtDesc(landlord.getId()).stream()
+                .map(p -> PropertyResponse.from(p, units.countByPropertyId(p.getId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
-    public PropertyResponse detail(String email, Long propertyId) {
-        return PropertyResponse.from(owned(email, propertyId));
+    public PropertyResponse getProperty(String email, Long propertyId) {
+        Property property = ownedProperty(email, propertyId);
+        return PropertyResponse.from(property, units.countByPropertyId(property.getId()));
     }
 
     @Transactional
-    public PropertyResponse update(String email, Long propertyId, PropertyRequest request) {
-        Property property = owned(email, propertyId);
+    public PropertyResponse updateProperty(String email, Long propertyId, PropertyRequest request) {
+        Property property = ownedProperty(email, propertyId);
         apply(property, request);
-        return PropertyResponse.from(properties.saveAndFlush(property));
+        audit.record(property.getLandlord().getId(), "PROPERTY_UPDATED", "PROPERTY", property.getId(), property.getName());
+        return PropertyResponse.from(property, units.countByPropertyId(property.getId()));
     }
 
     @Transactional
-    public PropertyResponse setStatus(String email, Long propertyId, PropertyStatus status) {
-        Property property = owned(email, propertyId);
-        property.setStatus(status);
-        return PropertyResponse.from(properties.saveAndFlush(property));
-    }
-
-    @Transactional
-    public UnitResponse addUnit(String email, Long propertyId, UnitRequest request) {
-        Property property = owned(email, propertyId);
-        if (property.getStatus() == PropertyStatus.INACTIVE) {
-            throw new ConflictException("Reactivate the property before adding a unit");
+    public PropertyResponse setPropertyStatus(String email, Long propertyId, PropertyStatus status) {
+        Property property = ownedProperty(email, propertyId);
+        if (status == PropertyStatus.INACTIVE
+                && occupancies.existsByUnitPropertyIdAndStatus(propertyId, OccupancyStatus.ACTIVE)) {
+            throw new ConflictException("End all active occupancies before deactivating this property");
         }
-        String key = labelKey(request.label());
-        if (units.existsByPropertyIdAndLabelKey(propertyId, key)) {
-            throw new ConflictException("A unit with this label already exists in the property");
+        property.setStatus(status);
+        audit.record(property.getLandlord().getId(), "PROPERTY_STATUS_CHANGED", "PROPERTY", property.getId(), status.name());
+        return PropertyResponse.from(property, units.countByPropertyId(property.getId()));
+    }
+
+    @Transactional
+    public UnitResponse createUnit(String email, Long propertyId, UnitRequest request) {
+        Property property = ownedProperty(email, propertyId);
+        String label = request.unitLabel().trim();
+        if (units.existsByPropertyIdAndUnitLabelIgnoreCase(propertyId, label)) {
+            throw new ConflictException("This property already has a unit with that label");
         }
         Unit unit = new Unit();
         unit.setProperty(property);
-        apply(unit, request);
-        return UnitResponse.from(units.saveAndFlush(unit));
+        applyUnit(unit, request, label);
+        unit.setStatus(UnitStatus.VACANT);
+        unit.setJoinCode(newJoinCode());
+        units.save(unit);
+        audit.record(property.getLandlord().getId(), "UNIT_CREATED", "UNIT", unit.getId(), label);
+        return UnitResponse.from(unit);
     }
 
     @Transactional(readOnly = true)
-    public List<UnitResponse> units(String email, Long propertyId) {
-        owned(email, propertyId);
-        return units.findAllByPropertyIdOrderByCreatedAtAsc(propertyId)
-                .stream().map(UnitResponse::from).toList();
+    public List<UnitResponse> listUnits(String email, Long propertyId) {
+        ownedProperty(email, propertyId);
+        return units.findByPropertyIdOrderByUnitLabelAsc(propertyId).stream().map(UnitResponse::from).toList();
     }
 
     @Transactional
-    public UnitResponse updateUnit(String email, Long propertyId, Long unitId, UnitRequest request) {
-        Unit unit = ownedUnit(email, propertyId, unitId);
-        String key = labelKey(request.label());
-        if (units.existsByPropertyIdAndLabelKeyAndIdNot(propertyId, key, unitId)) {
-            throw new ConflictException("A unit with this label already exists in the property");
+    public UnitResponse updateUnit(String email, Long unitId, UnitRequest request) {
+        Unit unit = ownedUnit(email, unitId);
+        String label = request.unitLabel().trim();
+        if (!label.equalsIgnoreCase(unit.getUnitLabel())
+                && units.existsByPropertyIdAndUnitLabelIgnoreCase(unit.getProperty().getId(), label)) {
+            throw new ConflictException("This property already has a unit with that label");
         }
-        apply(unit, request);
-        return UnitResponse.from(units.saveAndFlush(unit));
+        applyUnit(unit, request, label);
+        audit.record(unit.getProperty().getLandlord().getId(), "UNIT_UPDATED", "UNIT", unit.getId(), label);
+        return UnitResponse.from(unit);
     }
 
+    /** Landlords may only mark a unit vacant or inactive; OCCUPIED is set by the occupancy workflow. */
     @Transactional
-    public UnitResponse setUnitStatus(String email, Long propertyId, Long unitId, UnitStatus status) {
+    public UnitResponse setUnitStatus(String email, Long unitId, UnitStatus status) {
+        Unit unit = ownedUnit(email, unitId);
         if (status == UnitStatus.OCCUPIED) {
-            throw new BadRequestException("Occupied status requires a confirmed household association");
+            throw new BadRequestException("A unit becomes occupied when a household occupancy is approved");
         }
-        Unit unit = ownedUnit(email, propertyId, unitId);
+        if (unit.getStatus() == UnitStatus.OCCUPIED) {
+            throw new ConflictException("End the current occupancy before changing this unit's status");
+        }
         unit.setStatus(status);
-        return UnitResponse.from(units.saveAndFlush(unit));
+        audit.record(unit.getProperty().getLandlord().getId(), "UNIT_STATUS_CHANGED", "UNIT", unit.getId(), status.name());
+        return UnitResponse.from(unit);
     }
 
-    private User requireLandlord(String email) {
-        User user = users.findByEmailIgnoreCase(email)
+    @Transactional
+    public UnitResponse regenerateJoinCode(String email, Long unitId) {
+        Unit unit = ownedUnit(email, unitId);
+        unit.setJoinCode(newJoinCode());
+        audit.record(unit.getProperty().getLandlord().getId(), "UNIT_JOIN_CODE_REGENERATED", "UNIT", unit.getId(), null);
+        return UnitResponse.from(unit);
+    }
+
+    private User landlord(String email) {
+        return users.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        if (user.getUserType() != UserType.LANDLORD) {
-            throw new AccessDeniedException("Landlord account required");
-        }
-        return user;
     }
 
-    private Property owned(String email, Long propertyId) {
-        User landlord = requireLandlord(email);
-        Property property = properties.findById(propertyId)
+    private Property ownedProperty(String email, Long propertyId) {
+        User landlord = landlord(email);
+        return properties.findByIdAndLandlordId(propertyId, landlord.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Property not found"));
-        if (!property.getLandlord().getId().equals(landlord.getId())) {
-            throw new AccessDeniedException("You cannot manage this property");
-        }
-        return property;
     }
 
-    private Unit ownedUnit(String email, Long propertyId, Long unitId) {
-        owned(email, propertyId);
-        Unit unit = units.findById(unitId)
+    private Unit ownedUnit(String email, Long unitId) {
+        User landlord = landlord(email);
+        return units.findByIdAndPropertyLandlordId(unitId, landlord.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Unit not found"));
-        if (!unit.getProperty().getId().equals(propertyId)) {
-            throw new ResourceNotFoundException("Unit not found");
+    }
+
+    private void apply(Property property, PropertyRequest r) {
+        property.setName(r.name().trim());
+        property.setAddressLine1(r.addressLine1().trim());
+        property.setAddressLine2(clean(r.addressLine2()));
+        property.setCity(r.city().trim());
+        property.setState(r.state().trim());
+        property.setPostalCode(r.postalCode().trim());
+        property.setPropertyType(r.propertyType());
+        property.setDescription(clean(r.description()));
+    }
+
+    private void applyUnit(Unit unit, UnitRequest r, String label) {
+        unit.setUnitLabel(label);
+        unit.setBedrooms(r.bedrooms());
+        unit.setBathrooms(r.bathrooms());
+        unit.setMonthlyRent(r.monthlyRent());
+        unit.setDescription(clean(r.description()));
+    }
+
+    private String newJoinCode() {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            StringBuilder code = new StringBuilder(CODE_LENGTH);
+            for (int i = 0; i < CODE_LENGTH; i++) {
+                code.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
+            }
+            if (!units.existsByJoinCode(code.toString())) {
+                return code.toString();
+            }
         }
-        return unit;
+        throw new IllegalStateException("Could not generate a unique unit code");
     }
 
-    private void apply(Property property, PropertyRequest request) {
-        property.setName(request.name().trim());
-        property.setAddressLine1(request.addressLine1().trim());
-        property.setCity(request.city().trim());
-        property.setState(request.state().trim());
-        property.setPostalCode(request.postalCode().trim());
-        property.setPropertyType(request.propertyType());
-        property.setDescription(request.description() == null ? null : request.description().trim());
-    }
-
-    private void apply(Unit unit, UnitRequest request) {
-        unit.setLabel(request.label().trim());
-        unit.setLabelKey(labelKey(request.label()));
-        unit.setBedrooms(request.bedrooms());
-        unit.setBathrooms(request.bathrooms());
-        unit.setMonthlyRent(request.monthlyRent());
-    }
-
-    private String labelKey(String label) {
-        return label.trim().toLowerCase(Locale.ROOT);
+    private String clean(String value) {
+        return value == null || value.trim().isEmpty() ? null : value.trim();
     }
 }

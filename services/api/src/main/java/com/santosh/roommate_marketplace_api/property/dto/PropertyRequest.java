@@ -6,11 +6,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record PropertyRequest(
-        @NotBlank @Size(max = 120) String name,
-        @NotBlank @Size(max = 200) String addressLine1,
+        @NotBlank @Size(max = 160) String name,
+        @NotBlank @Size(max = 255) String addressLine1,
+        @Size(max = 255) String addressLine2,
         @NotBlank @Size(max = 120) String city,
         @NotBlank @Size(max = 60) String state,
         @NotBlank @Size(max = 20) String postalCode,
         @NotNull PropertyType propertyType,
-        @Size(max = 3000) String description
-) {}
+        @Size(max = 2000) String description
+) {
+}

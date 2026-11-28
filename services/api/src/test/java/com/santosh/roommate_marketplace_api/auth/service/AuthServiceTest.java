@@ -46,6 +46,9 @@ class AuthServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
 
+    @Mock
+    private com.santosh.roommate_marketplace_api.university.service.UniversityDomainService universityDomainService;
+
     @InjectMocks
     private AuthService authService;
 

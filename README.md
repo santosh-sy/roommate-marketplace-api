@@ -1,8 +1,7 @@
 # Cribby
 
 Cribby is currently a web-only student-housing marketplace. Its supported MVP
-has separate student and landlord workspaces, account/profile management,
-public housing search, and landlord listing management.
+is account/profile management plus public and owner listing workflows.
 
 ## Monorepo
 
@@ -90,12 +89,6 @@ psql -d postgres -v ON_ERROR_STOP=1 -f services/api/scripts/create-local-databas
 psql -d roommate_marketplace -v ON_ERROR_STOP=1 -f services/api/src/main/resources/db/local-init.sql
 ```
 
-For an existing local database created before property management was added,
-back up the database and apply
-`services/api/src/main/resources/db/manual-migrations/2026-11-23-properties-and-units.sql`
-before starting the API. This migration adds private landlord property and unit
-records; it does not change existing public listings.
-
 ### Start the API
 
 In the first terminal, with Java and Postgres.app available on `PATH`, start
@@ -150,13 +143,9 @@ JWT secrets, or real user credentials.
 
 ## Responsive navigation and settings
 
-Cribby's signed-in workspace follows the account type chosen at registration.
-Students see Overview, Homes, Roommates, Messages, Profile, and Settings.
-Landlords see Overview, Properties, Listings, Messages, Profile, and Settings.
-Properties contains private building and unit records; Listings manages public
-housing advertisements. Property management is restricted to landlord accounts
-in both the website and API.
-Desktop
+Cribby's signed-in workspace keeps the same destinations on desktop and
+mobile-width browsers: Overview, Homes, Roommates, Messages, Properties,
+Profile, and Settings. Desktop
 uses a persistent sidebar, while phone-size browsers use a fixed bottom tab
 bar so the full menu remains reachable without horizontal scrolling.
 
@@ -179,11 +168,6 @@ until its copy is moved into the same translation catalog.
 - Password update: `PUT /api/users/me/password`
 - Sign out: `POST /api/auth/logout`
 
-Select **Landlord or property manager** during registration to open the
-landlord workspace immediately. Account type cannot be changed between student
-and landlord through profile editing. Landlord access is self-declared for
-local testing; there is no approval or identity verification step yet.
-
 The API hashes passwords with BCrypt cost 12, rate-limits registration and
 login, issues short-lived access tokens, rotates refresh tokens, and revokes all
 refresh sessions after a password change. The web client refreshes once after
@@ -192,11 +176,10 @@ seconds, and preserves a retryable session during temporary outages. Logout
 clears local UI immediately and performs bounded server revocation. Tokens stay
 tab-scoped in `sessionStorage`; a new independent tab is signed out.
 
-Profiles, household groups, public/owner listings, and listing conversations
-are persisted through the API. A signed-in student can contact a listing owner
-from its detail page; both participants can read and reply in Messages.
-Messages refresh while the inbox is open. Roommate matching, direct roommate
-connections, and tours remain outside this web flow.
+Profiles and public/owner listings are persisted through the API. Roommate
+matching, household groups, messaging, connections, inquiries, and tours are
+not implemented in the supported web MVP and are disabled or labeled as sample
+content rather than reporting success.
 
 Swagger/OpenAPI is disabled by default and enabled only when the explicit
 `dev` Spring profile is selected.

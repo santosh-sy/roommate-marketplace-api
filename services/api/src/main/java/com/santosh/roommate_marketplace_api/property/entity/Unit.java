@@ -14,26 +14,19 @@ import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "property_units", uniqueConstraints = @UniqueConstraint(
-        name = "uk_property_units_property_label", columnNames = {"property_id", "label_key"}
-))
+@Table(
+        name = "units",
+        uniqueConstraints = @UniqueConstraint(name = "uq_units_property_label", columnNames = {"property_id", "unit_label"})
+)
 public class Unit extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "property_id", nullable = false)
     private Property property;
 
-    @Column(nullable = false, length = 80)
-    private String label;
+    @Column(name = "unit_label", nullable = false, length = 60)
+    private String unitLabel;
 
-    @Column(name = "label_key", nullable = false, length = 80)
-    private String labelKey;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private UnitStatus status = UnitStatus.VACANT;
-
-    @Column
     private Integer bedrooms;
 
     @Column(precision = 3, scale = 1)
@@ -42,18 +35,31 @@ public class Unit extends BaseEntity {
     @Column(name = "monthly_rent", precision = 10, scale = 2)
     private BigDecimal monthlyRent;
 
+    @Column(length = 1000)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private UnitStatus status = UnitStatus.VACANT;
+
+    /** Shared by the landlord so a household can request to be linked to this unit. */
+    @Column(name = "join_code", nullable = false, unique = true, length = 12)
+    private String joinCode;
+
     public Property getProperty() { return property; }
     public void setProperty(Property property) { this.property = property; }
-    public String getLabel() { return label; }
-    public void setLabel(String label) { this.label = label; }
-    public String getLabelKey() { return labelKey; }
-    public void setLabelKey(String labelKey) { this.labelKey = labelKey; }
-    public UnitStatus getStatus() { return status; }
-    public void setStatus(UnitStatus status) { this.status = status; }
+    public String getUnitLabel() { return unitLabel; }
+    public void setUnitLabel(String unitLabel) { this.unitLabel = unitLabel; }
     public Integer getBedrooms() { return bedrooms; }
     public void setBedrooms(Integer bedrooms) { this.bedrooms = bedrooms; }
     public BigDecimal getBathrooms() { return bathrooms; }
     public void setBathrooms(BigDecimal bathrooms) { this.bathrooms = bathrooms; }
     public BigDecimal getMonthlyRent() { return monthlyRent; }
     public void setMonthlyRent(BigDecimal monthlyRent) { this.monthlyRent = monthlyRent; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public UnitStatus getStatus() { return status; }
+    public void setStatus(UnitStatus status) { this.status = status; }
+    public String getJoinCode() { return joinCode; }
+    public void setJoinCode(String joinCode) { this.joinCode = joinCode; }
 }

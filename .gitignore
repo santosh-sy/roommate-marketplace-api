@@ -9,3 +9,10 @@
 **/.env
 **/.env.local
 tmp/
+
+# IDE, local DB dumps and build output
+.idea/
+backups/
+*.dump
+**/build/
+**/.gradle/

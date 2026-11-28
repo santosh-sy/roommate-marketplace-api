@@ -9,8 +9,6 @@ const listingMocks = vi.hoisted(() => ({
   getPublicListing: vi.fn(),
   getPublicListingImages: vi.fn(),
 }));
-const conversationMocks = vi.hoisted(() => ({ startConversation: vi.fn(), sendConversationMessage: vi.fn(), onOpen: vi.fn() }));
-vi.mock("@/lib/conversations", () => conversationMocks);
 vi.mock("@/lib/listings", async () => ({
   ...(await vi.importActual<typeof import("@/lib/listings")>("@/lib/listings")),
   ...listingMocks,
@@ -51,19 +49,20 @@ function page(content: PublicListing[], overrides: Partial<PagedResponse<PublicL
 
 function Harness() {
   const [search, setSearch] = React.useState("");
-  return <PublicListings search={search} setSearch={setSearch} userId={7} onOpenConversation={conversationMocks.onOpen} />;
+  return <PublicListings search={search} setSearch={setSearch} />;
 }
 
 import React from "react";
+
+vi.mock("@/components/contact-panel", () => ({
+  ContactPanel: () => <button type="button">Message the lister</button>,
+}));
 
 beforeEach(() => {
   window.history.replaceState({}, "", "/?view=homes&campaign=fall");
   listingMocks.getPublicListings.mockReset().mockResolvedValue(page([listing]));
   listingMocks.getPublicListing.mockReset().mockResolvedValue(listing);
   listingMocks.getPublicListingImages.mockReset().mockResolvedValue([]);
-  conversationMocks.startConversation.mockReset().mockResolvedValue({ conversationId: 42 });
-  conversationMocks.sendConversationMessage.mockReset().mockResolvedValue({ id: 9 });
-  conversationMocks.onOpen.mockReset();
 });
 
 afterEach(cleanup);
@@ -120,7 +119,7 @@ describe("public listing UI", () => {
   it("shows empty results", async () => {
     listingMocks.getPublicListings.mockResolvedValue(page([]));
     render(<Harness />);
-    expect(await screen.findByText("No homes match these filters")).toBeInTheDocument();
+    expect(await screen.findByText("No homes are listed yet")).toBeInTheDocument();
   });
 
   it("shows an API failure and retries", async () => {
@@ -136,19 +135,20 @@ describe("public listing UI", () => {
     render(<Harness />);
     await screen.findByText("Campus studio");
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Columbus" } });
+    fireEvent.change(await screen.findByLabelText("State"), { target: { value: "OH" } });
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Columbus" } });
     fireEvent.change(screen.getByLabelText("Minimum rent"), { target: { value: "900" } });
     fireEvent.change(screen.getByLabelText("Maximum rent"), { target: { value: "1500" } });
     fireEvent.change(screen.getByLabelText("Room type"), { target: { value: "STUDIO" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
     await waitFor(() => expect(listingMocks.getPublicListings).toHaveBeenLastCalledWith(
-      expect.objectContaining({ city: "Columbus", minRent: 900, maxRent: 1500, roomType: "STUDIO", page: 0 }),
+      expect.objectContaining({ city: "Columbus, OH", minRent: 900, maxRent: 1500, roomType: "STUDIO", page: 0 }),
       expect.any(AbortSignal),
     ));
     expect(screen.getByLabelText("Applied filters")).toHaveTextContent("Columbus");
   });
 
-  it("loads public details and images without rendering a private address", async () => {
+  it("loads public details and images without rendering a private address or fake actions", async () => {
     listingMocks.getPublicListingImages.mockResolvedValue([
       { id: 8, listingId: 12, imageUrl: "https://example.com/home.jpg", displayOrder: 0, createdAt: "2026-01-01T00:00:00" },
     ]);
@@ -160,7 +160,7 @@ describe("public listing UI", () => {
     expect(window.location.search).toContain("campaign=fall");
     expect(window.location.search).toContain("listing=12");
     expect(screen.queryByText(/exact address/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /contact owner/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /message the lister/i })).toBeEnabled();
     expect(screen.getByRole("heading", { name: "Pricing breakdown" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "About this home" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Lease and availability" })).toBeInTheDocument();
@@ -170,17 +170,6 @@ describe("public listing UI", () => {
     expect(screen.getByText("Alex M.")).toBeInTheDocument();
     fireEvent.error(screen.getByRole("img", { name: /image 1/i }));
     expect(await screen.findByText("Image unavailable")).toBeInTheDocument();
-  });
-
-  it("sends a listing inquiry and opens its conversation", async () => {
-    render(<Harness />);
-    fireEvent.click(await screen.findByRole("button", { name: /Campus studio/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Contact owner" }));
-    fireEvent.change(screen.getByLabelText("Your message"), { target: { value: "Is the studio still available?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send inquiry" }));
-    await waitFor(() => expect(conversationMocks.startConversation).toHaveBeenCalledWith(12));
-    await waitFor(() => expect(conversationMocks.sendConversationMessage).toHaveBeenCalledWith(42, "Is the studio still available?"));
-    await waitFor(() => expect(conversationMocks.onOpen).toHaveBeenCalledWith(42));
   });
 
   it("opens the image gallery and supports next/previous controls", async () => {

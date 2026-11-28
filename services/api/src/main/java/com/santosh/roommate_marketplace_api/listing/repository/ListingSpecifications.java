@@ -23,6 +23,7 @@ public final class ListingSpecifications {
                 .and(maxRent(criteria.maxRent()))
                 .and(criteria.roomType() == null ? null : (root, query, cb) -> cb.equal(root.get("roomType"), criteria.roomType()))
                 .and(criteria.genderPreference() == null ? null : (root, query, cb) -> cb.equal(root.get("genderPreference"), criteria.genderPreference()))
+                .and(criteria.listingType() == null ? null : (root, query, cb) -> cb.equal(root.get("listingType"), criteria.listingType()))
                 .and(availableFrom(criteria.availableFrom()))
                 .and(keyword(criteria.keyword()))
                 .and(excludeOwner(criteria.excludedOwnerId()));

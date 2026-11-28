@@ -16,7 +16,6 @@ import com.santosh.roommate_marketplace_api.listing.repository.ListingSpecificat
 import com.santosh.roommate_marketplace_api.message.repository.ConversationRepository;
 import com.santosh.roommate_marketplace_api.report.repository.ReportRepository;
 import com.santosh.roommate_marketplace_api.user.entity.User;
-import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -69,7 +68,6 @@ public class ListingService {
     @Transactional
     public OwnerListingResponse createListing(String ownerEmail, ListingRequest request) {
         User owner = getUserByEmail(ownerEmail);
-        requireLandlord(owner);
 
         Listing listing = new Listing();
         listing.setOwner(owner);
@@ -109,7 +107,7 @@ public class ListingService {
 
     @Transactional(readOnly = true)
     public List<OwnerListingResponse> getMyListings(String ownerEmail) {
-        requireLandlord(getUserByEmail(ownerEmail));
+        getUserByEmail(ownerEmail);
         return listingRepository.findByOwnerEmailIgnoreCaseOrderByCreatedAtDesc(ownerEmail)
                 .stream()
                 .map(OwnerListingResponse::from)
@@ -162,8 +160,6 @@ public class ListingService {
         Listing listing = listingRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
 
-        requireLandlord(listing.getOwner());
-
         if (!listing.getOwner().getEmail().equalsIgnoreCase(ownerEmail)) {
             throw new AccessDeniedException("Only the listing owner can modify this listing");
         }
@@ -174,12 +170,6 @@ public class ListingService {
     private User getUserByEmail(String email) {
         return userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-    }
-
-    private void requireLandlord(User user) {
-        if (user.getUserType() != UserType.LANDLORD) {
-            throw new AccessDeniedException("Landlord account required");
-        }
     }
 
     private Pageable buildPageable(Integer page, Integer size, String sort) {

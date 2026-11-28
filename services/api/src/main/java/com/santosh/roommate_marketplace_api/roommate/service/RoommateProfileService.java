@@ -58,10 +58,16 @@ public class RoommateProfileService {
     @Transactional(readOnly = true)
     public PagedResponse<RoommateProfileResponse> discover(String city, String university, BigDecimal min, BigDecimal max,
             LocalDate moveInBy, int page, int size) {
+        return discover(city, university, min, max, moveInBy, page, size, null);
+    }
+
+    /** Discovery that never returns the caller's own profile when {@code excludedEmail} is given. */
+    public PagedResponse<RoommateProfileResponse> discover(String city, String university, BigDecimal min, BigDecimal max,
+            LocalDate moveInBy, int page, int size, String excludedEmail) {
         if (page < 0 || size < 1 || size > 50) throw new BadRequestException("Page must be non-negative and size must be between 1 and 50");
         if ((min != null && min.signum() < 0) || (max != null && max.signum() < 0)) throw new BadRequestException("Budget filters must be non-negative");
         if (min != null && max != null && min.compareTo(max) > 0) throw new BadRequestException("Budget maximum must be at least the minimum");
-        var specification = RoommateProfileSpecifications.discover(clean(city), clean(university), min, max, moveInBy);
+        var specification = RoommateProfileSpecifications.discover(clean(city), clean(university), min, max, moveInBy, excludedEmail);
         var result = profiles.findAll(specification,
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt")))
                 .map(RoommateProfileResponse::from);

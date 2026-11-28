@@ -36,61 +36,6 @@ class AuthLifecycleIntegrationTest {
     private UserRepository userRepository;
 
     @Test
-    void accountTypeControlsLandlordListingAccessAndCannotBeSwitchedInProfile() throws Exception {
-        String studentToken = registerAndGetAccessToken("student-role@example.com", "STUDENT");
-        String landlordToken = registerAndGetAccessToken("landlord-role@example.com", "LANDLORD");
-
-        mockMvc.perform(get("/api/listings/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/listings/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + landlordToken))
-                .andExpect(status().isOk());
-        mockMvc.perform(post("/api/listings")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/roommate-profiles/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + landlordToken))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/roommate-groups")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + landlordToken))
-                .andExpect(status().isForbidden());
-
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/users/me/profile")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userType\":\"LANDLORD\"}"))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/users/me/profile")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + landlordToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userType\":\"STUDENT\"}"))
-                .andExpect(status().isBadRequest());
-
-        mockMvc.perform(get("/api/users/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + studentToken))
-                .andExpect(jsonPath("$.userType").value("STUDENT"));
-        mockMvc.perform(get("/api/users/me")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + landlordToken))
-                .andExpect(jsonPath("$.userType").value("LANDLORD"));
-    }
-
-    private String registerAndGetAccessToken(String email, String userType) throws Exception {
-        String response = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"firstName":"Role","lastName":"Tester","email":"%s",
-                                 "password":"StrongPassword123!","userType":"%s"}
-                                """.formatted(email, userType)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.user.userType").value(userType))
-                .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(response).get("accessToken").asText();
-    }
-
-    @Test
     void registerLoginRestoreAndLogoutLifecycleIsProtected() throws Exception {
         String password = "CorrectHorse9!";
 

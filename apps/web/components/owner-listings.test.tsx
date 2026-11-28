@@ -15,7 +15,7 @@ import { OwnerListings } from "./owner-listings";
 
 const ownerListing: OwnerListing = {
   id: 21, ownerId: 7, ownerDisplayName: "Jordan L.", title: "Owner studio",
-  description: "Quiet studio", city: "Columbus", neighborhood: "Campus",
+  description: "Quiet studio", city: "Columbus, OH", neighborhood: "Campus",
   universityName: "Ohio State", monthlyRent: 1250, utilitiesIncluded: true,
   securityDeposit: 900, estimatedMonthlyUtilities: 75, additionalFees: 25,
   additionalFeesDescription: "Parking permit", propertyType: "APARTMENT",
@@ -57,6 +57,7 @@ describe("owner listings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Publish listing" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Title is required");
     fireEvent.change(screen.getByLabelText("Title *"), { target: { value: "My saved draft input" } });
+    fireEvent.change(screen.getByLabelText("State *"), { target: { value: "OH" } });
     fireEvent.change(screen.getByLabelText("City *"), { target: { value: "Columbus" } });
     fireEvent.change(screen.getByLabelText("Description *"), { target: { value: "Detailed home" } });
     fireEvent.change(screen.getByLabelText("Monthly rent *"), { target: { value: "1250" } });
@@ -72,7 +73,7 @@ describe("owner listings", () => {
     mocks.updateListing.mockResolvedValue({ ...ownerListing, title: "Updated title" });
     render(<OwnerListings />);
     await screen.findByText("Owner studio");
-    fireEvent.click(screen.getByRole("button", { name: "Edit and manage images" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details & photos" }));
     expect(await screen.findByDisplayValue("123 Private Street")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Title *"), { target: { value: "Updated title" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -85,6 +86,7 @@ describe("owner listings", () => {
     await screen.findByText("Owner studio");
     fireEvent.click(screen.getByRole("button", { name: "Add listing" }));
     fireEvent.change(screen.getByLabelText("Title *"), { target: { value: "Enhanced home" } });
+    fireEvent.change(screen.getByLabelText("State *"), { target: { value: "OH" } });
     fireEvent.change(screen.getByLabelText("City *"), { target: { value: "Columbus" } });
     fireEvent.change(screen.getByLabelText("Description *"), { target: { value: "A complete listing" } });
     fireEvent.change(screen.getByLabelText("Monthly rent *"), { target: { value: "1450" } });
@@ -131,7 +133,7 @@ describe("owner listings", () => {
     mocks.deleteListingImage.mockResolvedValue(undefined);
     render(<OwnerListings />);
     await screen.findByText("Owner studio");
-    fireEvent.click(screen.getByRole("button", { name: "Edit and manage images" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit details & photos" }));
     await screen.findByDisplayValue("123 Private Street");
     fireEvent.change(screen.getByLabelText("New image URL"), { target: { value: "https://example.com/three.jpg" } });
     fireEvent.click(screen.getByRole("button", { name: "Add URL" }));

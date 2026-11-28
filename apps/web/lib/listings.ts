@@ -52,6 +52,10 @@ export type PublicListing = {
   roomType: RoomType;
   genderPreference: GenderPreference;
   status: ListingStatus;
+  listingType?: ListingType;
+  landlordApproval?: LandlordApproval;
+  approvalNotes?: string | null;
+  legalNotice?: string | null;
   listedBy: ListingOwnerSummary | null;
   createdAt: string;
   updatedAt: string;
@@ -70,6 +74,23 @@ export type ListingImage = {
   imageUrl: string;
   displayOrder: number;
   createdAt: string;
+};
+
+export type ListingType = "ROOM_AVAILABLE" | "SUBLEASE";
+export type LandlordApproval = "NOT_DISCLOSED" | "NOT_REQUIRED" | "REQUIRED_PENDING" | "REQUIRED_OBTAINED";
+
+export type DisclosureRequest = { listingType: ListingType; landlordApproval: LandlordApproval; approvalNotes?: string | null };
+
+export function updateListingDisclosure(id: number, payload: DisclosureRequest, signal?: AbortSignal) {
+  return authenticatedRequest<OwnerListing>(`/api/listings/${id}/disclosure`, { method: "PUT", body: JSON.stringify(payload), signal });
+}
+
+export const listingTypeLabels: Record<ListingType, string> = { ROOM_AVAILABLE: "Room available", SUBLEASE: "Sublease" };
+export const approvalLabels: Record<LandlordApproval, string> = {
+  NOT_DISCLOSED: "Not disclosed",
+  NOT_REQUIRED: "Landlord approval not required",
+  REQUIRED_PENDING: "Landlord approval required — pending",
+  REQUIRED_OBTAINED: "Landlord approval obtained",
 };
 
 export type OwnerListing = PublicListing & { exactAddress: string | null };
@@ -189,6 +210,31 @@ export function deleteListing(id: number, signal?: AbortSignal) {
 export async function getMyListingImages(id: number, signal?: AbortSignal) {
   const images = await authenticatedRequest<ListingImage[]>(`/api/listings/${id}/images/me`, { signal });
   return [...images].sort((left, right) => left.displayOrder - right.displayOrder);
+}
+
+export function uploadListingImage(id: number, file: Blob, filename: string, signal?: AbortSignal) {
+  const body = new FormData();
+  body.append("file", file, filename);
+  return authenticatedRequest<ListingImage>(`/api/listings/${id}/images/upload`, { method: "POST", body, signal });
+}
+
+/** Downscales large photos in the browser (max 1600px, JPEG) so uploads stay small and fast. */
+export async function prepareImageForUpload(file: File): Promise<{ blob: Blob; name: string }> {
+  if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= 2 * 1024 * 1024) { bitmap.close(); return { blob: file, name: file.name }; }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (blob) return { blob, name: file.name.replace(/\.[^.]+$/, "") + ".jpg" };
+  } catch { /* fall through to the original file */ }
+  if (file.size > 3 * 1024 * 1024) throw new Error("Images must be 3 MB or smaller.");
+  return { blob: file, name: file.name };
 }
 
 export function addListingImage(id: number, payload: ListingImageRequest, signal?: AbortSignal) {

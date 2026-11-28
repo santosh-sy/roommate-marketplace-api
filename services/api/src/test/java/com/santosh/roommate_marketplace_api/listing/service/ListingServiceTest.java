@@ -86,18 +86,6 @@ class ListingServiceTest {
     }
 
     @Test
-    void studentCannotCreateListing() {
-        User student = user("student@example.com");
-        student.setUserType(UserType.STUDENT);
-        when(userRepository.findByEmailIgnoreCase("student@example.com")).thenReturn(Optional.of(student));
-
-        assertThatThrownBy(() -> listingService.createListing("student@example.com", validRequest("Student listing")))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessageContaining("Landlord account required");
-        verify(listingRepository, never()).save(any(Listing.class));
-    }
-
-    @Test
     void searchAvailableListingsReturnsPagedAvailableListings() {
         Listing listing = listing(user("owner@example.com"), ListingStatus.AVAILABLE);
         when(listingRepository.findAll(ArgumentMatchers.<Specification<Listing>>any(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(listing)));
@@ -335,7 +323,7 @@ class ListingServiceTest {
         user.setLastName("Owner");
         user.setEmail(email);
         user.setPasswordHash("hashed-password");
-        user.setUserType(UserType.LANDLORD);
+        user.setUserType(UserType.STUDENT);
         return user;
     }
 }

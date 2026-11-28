@@ -4,22 +4,30 @@ import com.santosh.roommate_marketplace_api.property.entity.Unit;
 import com.santosh.roommate_marketplace_api.property.entity.UnitStatus;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 
 public record UnitResponse(
         Long id,
         Long propertyId,
-        String label,
-        UnitStatus status,
+        String unitLabel,
         Integer bedrooms,
         BigDecimal bathrooms,
         BigDecimal monthlyRent,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        String description,
+        UnitStatus status,
+        String joinCode
 ) {
-    public static UnitResponse from(Unit unit) {
-        return new UnitResponse(unit.getId(), unit.getProperty().getId(), unit.getLabel(), unit.getStatus(),
-                unit.getBedrooms(), unit.getBathrooms(), unit.getMonthlyRent(),
-                unit.getCreatedAt(), unit.getUpdatedAt());
+    /** Landlord view: includes the join code. */
+    public static UnitResponse from(Unit u) {
+        return new UnitResponse(
+                u.getId(),
+                u.getProperty().getId(),
+                u.getUnitLabel(),
+                u.getBedrooms(),
+                u.getBathrooms(),
+                u.getMonthlyRent(),
+                u.getDescription(),
+                u.getStatus(),
+                u.getJoinCode()
+        );
     }
 }

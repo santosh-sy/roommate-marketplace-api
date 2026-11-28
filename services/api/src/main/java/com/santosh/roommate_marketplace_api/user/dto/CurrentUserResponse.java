@@ -1,6 +1,8 @@
 package com.santosh.roommate_marketplace_api.user.dto;
 
 import com.santosh.roommate_marketplace_api.user.entity.User;
+import com.santosh.roommate_marketplace_api.user.entity.AccountType;
+import com.santosh.roommate_marketplace_api.user.entity.Role;
 import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import com.santosh.roommate_marketplace_api.user.entity.VerificationBadge;
 
@@ -14,6 +16,8 @@ public record CurrentUserResponse(
         String phoneNumber,
         String universityName,
         UserType userType,
+        AccountType accountType,
+        Role role,
         String profilePhotoUrl,
         String bio,
         String gender,
@@ -28,6 +32,8 @@ public record CurrentUserResponse(
                 user.getPhoneNumber(),
                 user.getUniversityName(),
                 user.getUserType(),
+                user.getAccountType(),
+                user.getRole(),
                 user.getProfilePhotoUrl(),
                 user.getBio(),
                 user.getGender(),

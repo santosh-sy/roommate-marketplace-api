@@ -1,7 +1,6 @@
 package com.santosh.roommate_marketplace_api.security;
 
 import com.santosh.roommate_marketplace_api.user.entity.User;
-import com.santosh.roommate_marketplace_api.user.entity.UserType;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -25,14 +24,12 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-        String accountAuthority = user.getUserType() == UserType.LANDLORD
-                ? "ACCOUNT_LANDLORD" : "ACCOUNT_STUDENT";
         return new org.springframework.security.core.userdetails.User(
                 user.getEmail(),
                 user.getPasswordHash(),
                 List.of(
                         new SimpleGrantedAuthority("ROLE_" + user.getRole().name()),
-                        new SimpleGrantedAuthority(accountAuthority)
+                        new SimpleGrantedAuthority("ROLE_" + user.getAccountType().name())
                 )
         );
     }

@@ -10,18 +10,30 @@ public record PropertyResponse(
         Long id,
         String name,
         String addressLine1,
+        String addressLine2,
         String city,
         String state,
         String postalCode,
         PropertyType propertyType,
         String description,
         PropertyStatus status,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        long unitCount,
+        LocalDateTime createdAt
 ) {
-    public static PropertyResponse from(Property property) {
-        return new PropertyResponse(property.getId(), property.getName(), property.getAddressLine1(),
-                property.getCity(), property.getState(), property.getPostalCode(), property.getPropertyType(),
-                property.getDescription(), property.getStatus(), property.getCreatedAt(), property.getUpdatedAt());
+    public static PropertyResponse from(Property p, long unitCount) {
+        return new PropertyResponse(
+                p.getId(),
+                p.getName(),
+                p.getAddressLine1(),
+                p.getAddressLine2(),
+                p.getCity(),
+                p.getState(),
+                p.getPostalCode(),
+                p.getPropertyType(),
+                p.getDescription(),
+                p.getStatus(),
+                unitCount,
+                p.getCreatedAt()
+        );
     }
 }

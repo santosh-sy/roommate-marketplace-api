@@ -143,7 +143,7 @@ class ListingImageServiceTest {
         owner.setFirstName("Test");
         owner.setLastName("Owner");
         owner.setPasswordHash("hashed-password");
-        owner.setUserType(UserType.LANDLORD);
+        owner.setUserType(UserType.STUDENT);
 
         Listing listing = new Listing();
         listing.setOwner(owner);
