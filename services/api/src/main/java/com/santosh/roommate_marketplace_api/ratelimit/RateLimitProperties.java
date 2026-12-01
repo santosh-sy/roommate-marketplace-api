@@ -47,6 +47,7 @@ public class RateLimitProperties {
 
     private static Map<String, Limit> defaultPolicies() {
         Map<String, Limit> defaults = new LinkedHashMap<>();
+        defaults.put("launch-signup", new Limit(5, Duration.ofHours(1)));
         defaults.put("login", new Limit(5, Duration.ofMinutes(1)));
         defaults.put("register", new Limit(3, Duration.ofHours(1)));
         defaults.put("refresh", new Limit(20, Duration.ofMinutes(1)));

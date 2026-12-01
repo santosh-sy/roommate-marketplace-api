@@ -54,6 +54,8 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/launch-updates/unsubscribe").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/launch-updates/subscribe", "/api/launch-updates/unsubscribe").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",

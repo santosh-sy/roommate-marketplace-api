@@ -23,6 +23,7 @@ in the README of the feature, or alphabetically if they do not depend on each ot
 5. `2026-11-27-rent-maintenance.sql`
 6. `2026-11-27-listing-disclosure.sql`
 7. `2026-11-27-listing-image-files.sql`
+8. `2026-12-01-launch-subscribers.sql`
 
 `dev-seeds/` is optional sample data for local use only. Do not load it in a public deployment.
 

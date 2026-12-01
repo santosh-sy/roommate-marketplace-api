@@ -599,3 +599,9 @@ CREATE TABLE IF NOT EXISTS listing_image_files (
     CONSTRAINT fk_listing_image_files_image FOREIGN KEY (image_id)
         REFERENCES listing_images (id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS launch_subscribers (
+    email VARCHAR(254) PRIMARY KEY,
+    unsubscribe_token UUID NOT NULL UNIQUE,
+    subscribed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    unsubscribed_at TIMESTAMP WITH TIME ZONE
+);

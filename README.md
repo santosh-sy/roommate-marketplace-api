@@ -373,3 +373,31 @@ No money was spent or authorized while building this project. If the team later 
 - $10 - contingency for a domain or an additional interview incentive
 
 Do not buy ads before at least five students and two property managers complete the prototype flow.
+
+## Public beta and launch updates
+
+Visitors can subscribe to beta and launch emails from the notification widget.
+A successful signup is saved immediately; no confirmation email is sent. Email
+addresses are normalized and duplicate signups do not create extra records.
+Each announcement includes a unique unsubscribe link. The signup endpoint is
+rate limited by IP using the existing per-process limiter.
+
+For an **existing** database, back it up, verify the target, and apply
+`services/api/src/main/resources/db/manual-migrations/2026-12-01-launch-subscribers.sql`
+before deploying the new API and web app. Fresh databases use `local-init.sql`.
+This migration has not been applied to any deployed database by this change.
+
+Before sending, choose an SMTP provider and configure `MAIL_HOST`, `MAIL_PORT`,
+`MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`,
+`MAIL_FROM` (a verified sender), and `APP_BASE_URL` (the public API HTTPS URL)
+in the API deployment. Ensure the deployment's active Spring profile loads
+these settings. Verify SMTP delivery and the unsubscribe link with a test
+subscriber first. Credentials must stay in the deployment's secret store.
+
+An authenticated ADMIN can explicitly send a plain-text announcement with
+`POST /api/admin/launch-updates/send`, using a JSON body with `subject` and
+`message`. The response reports sent and failed counts. This sends separately
+to each currently subscribed address and does not automatically retry or keep
+a campaign delivery history; repeating a send may send duplicates. A successful
+SMTP handoff is not proof of inbox delivery. There is no campaign scheduling or
+admin UI. Do not trigger the endpoint until the content and audience are ready.

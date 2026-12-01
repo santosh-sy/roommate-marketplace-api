@@ -28,6 +28,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
     private final List<RateLimitedRoute> routes = List.of(
+            new RateLimitedRoute("/api/launch-updates/subscribe", "launch-signup", SubjectType.IP),
             new RateLimitedRoute("/api/auth/login", "login", SubjectType.IP),
             new RateLimitedRoute("/api/auth/register", "register", SubjectType.IP),
             new RateLimitedRoute("/api/auth/refresh", "refresh", SubjectType.USER_OR_IP),

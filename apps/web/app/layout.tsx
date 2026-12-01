@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { LaunchSignup } from "@/components/launch/launch-signup";
 
 export const metadata: Metadata = {
   title: "Cribby — roommates and homes, together",
@@ -23,7 +24,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">{children}<LaunchSignup /></body>
     </html>
   );
 }
