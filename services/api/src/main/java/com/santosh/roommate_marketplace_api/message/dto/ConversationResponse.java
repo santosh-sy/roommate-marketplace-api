@@ -16,7 +16,7 @@ public record ConversationResponse(
     public static ConversationResponse from(Conversation conversation, User currentUser, Message lastMessage) {
         return new ConversationResponse(
                 conversation.getId(),
-                ConversationListingSummary.from(conversation.getListing()),
+                conversation.getListing() == null ? null : ConversationListingSummary.from(conversation.getListing()),
                 ConversationParticipantSummary.from(otherParticipant(conversation, currentUser)),
                 lastMessage == null ? null : preview(lastMessage.getContent()),
                 lastMessage == null ? conversation.getCreatedAt() : lastMessage.getCreatedAt()

@@ -38,6 +38,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new RateLimitedRoute("/api/auth/reset-password", "password-reset", SubjectType.IP),
             new RateLimitedRoute("/api/reports", "reports", SubjectType.USER_OR_IP),
             new RateLimitedRoute("/api/conversations", "conversations", SubjectType.USER_OR_IP),
+            new RateLimitedRoute("/api/conversations/roommate", "conversations", SubjectType.USER_OR_IP),
             new RateLimitedRoute("/api/conversations/*/messages", "messages", SubjectType.USER_OR_IP)
     );
 

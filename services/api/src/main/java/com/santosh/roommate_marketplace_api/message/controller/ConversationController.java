@@ -24,6 +24,8 @@ import java.util.List;
 @Tag(name = "Conversations", description = "REST-based conversations and messages")
 public class ConversationController {
 
+    public record RoommateConversationRequest(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Long userId) {}
+
     private final ConversationService conversationService;
 
     public ConversationController(ConversationService conversationService) {
@@ -37,6 +39,12 @@ public class ConversationController {
             @Valid @RequestBody StartConversationRequest request
     ) {
         return conversationService.startConversation(authentication.getName(), request);
+    }
+
+    @PostMapping("/roommate")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ConversationResponse startRoommateConversation(Authentication authentication, @Valid @RequestBody RoommateConversationRequest request) {
+        return conversationService.startRoommateConversation(authentication.getName(), request.userId());
     }
 
     @GetMapping("/me")

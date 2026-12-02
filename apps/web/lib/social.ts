@@ -30,6 +30,7 @@ const body = (value: unknown): RequestInit => ({ method: "POST", body: JSON.stri
 
 export const getConversations = (signal?: AbortSignal) => authenticatedRequest<Conversation[]>("/api/conversations/me", { signal });
 export const startConversation = (listingId: number) => authenticatedRequest<Conversation>("/api/conversations", body({ listingId }));
+export const startRoommateConversation = (userId: number) => authenticatedRequest<Conversation>("/api/conversations/roommate", body({ userId }));
 export const getMessages = (conversationId: number, signal?: AbortSignal) => authenticatedRequest<Message[]>(`/api/conversations/${conversationId}/messages`, { signal });
 export const sendMessage = (conversationId: number, content: string) => authenticatedRequest<Message>(`/api/conversations/${conversationId}/messages`, body({ content }));
 

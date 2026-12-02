@@ -14,6 +14,7 @@ import com.santosh.roommate_marketplace_api.message.repository.ConversationRepos
 import com.santosh.roommate_marketplace_api.message.repository.MessageRepository;
 import com.santosh.roommate_marketplace_api.user.entity.User;
 import com.santosh.roommate_marketplace_api.user.repository.UserRepository;
+import com.santosh.roommate_marketplace_api.roommate.repository.RoommateProfileRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -29,17 +30,38 @@ public class ConversationService {
     private final MessageRepository messageRepository;
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
+    private final RoommateProfileRepository roommateProfiles;
 
     public ConversationService(
             ConversationRepository conversationRepository,
             MessageRepository messageRepository,
             ListingRepository listingRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            RoommateProfileRepository roommateProfiles
     ) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.listingRepository = listingRepository;
         this.userRepository = userRepository;
+        this.roommateProfiles = roommateProfiles;
+    }
+
+    @Transactional
+    public ConversationResponse startRoommateConversation(String userEmail, Long recipientId) {
+        User sender = getUserByEmail(userEmail);
+        if (sender.getId().equals(recipientId)) throw new BadRequestException("You cannot message yourself");
+        // Lock the lower user ID so opposite-direction requests cannot create duplicate threads.
+        userRepository.lockById(Math.min(sender.getId(), recipientId))
+                .orElseThrow(() -> new ResourceNotFoundException("Roommate profile not found"));
+        User receiver = roommateProfiles.findByUserIdAndRoommateProfileVisibleTrue(recipientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Roommate profile not found")).getUser();
+        Conversation conversation = conversationRepository.findDirect(sender.getId(), recipientId).orElseGet(() -> {
+            Conversation created = new Conversation();
+            created.setSender(sender);
+            created.setReceiver(receiver);
+            return conversationRepository.save(created);
+        });
+        return ConversationResponse.from(conversation, sender, getLastMessage(conversation));
     }
 
     @Transactional

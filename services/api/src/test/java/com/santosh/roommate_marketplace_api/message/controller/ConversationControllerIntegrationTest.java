@@ -92,6 +92,56 @@ class ConversationControllerIntegrationTest {
     }
 
     @Test
+    void roommatesCanMessageAndReverseRequestReusesThreadWhileOthersAreBlocked() throws Exception {
+        User sender = createUser("sender@example.com", "Password123!");
+        User receiver = createUser("receiver@example.com", "Password123!");
+        createUser("outsider@example.com", "Password123!");
+        sender.getProfile().setRoommateProfileVisible(true);
+        receiver.getProfile().setRoommateProfileVisible(true);
+        userRepository.save(sender);
+        userRepository.save(receiver);
+        String senderToken = loginAndExtractToken("sender@example.com", "Password123!");
+        String receiverToken = loginAndExtractToken("receiver@example.com", "Password123!");
+        String outsiderToken = loginAndExtractToken("outsider@example.com", "Password123!");
+        String response = mockMvc.perform(post("/api/conversations/roommate")
+                .header("Authorization", "Bearer " + senderToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":" + receiver.getId() + "}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.listing").doesNotExist())
+                .andExpect(jsonPath("$.otherParticipant.id").value(receiver.getId()))
+                .andReturn().getResponse().getContentAsString();
+        long id = objectMapper.readTree(response).get("conversationId").asLong();
+        mockMvc.perform(post("/api/conversations/roommate").header("Authorization", "Bearer " + receiverToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":" + sender.getId() + "}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.conversationId").value(id));
+        mockMvc.perform(post("/api/conversations/{id}/messages", id).header("Authorization", "Bearer " + senderToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Hello roommate\"}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/conversations/{id}/messages", id).header("Authorization", "Bearer " + receiverToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].content").value("Hello roommate"));
+        mockMvc.perform(post("/api/conversations/{id}/messages", id).header("Authorization", "Bearer " + receiverToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Hello back\"}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/conversations/{id}/messages", id).header("Authorization", "Bearer " + senderToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[1].content").value("Hello back"));
+        mockMvc.perform(get("/api/conversations/me").header("Authorization", "Bearer " + receiverToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].conversationId").value(id))
+                .andExpect(jsonPath("$[0].lastMessagePreview").value("Hello back"));
+        mockMvc.perform(get("/api/conversations/{id}/messages", id).header("Authorization", "Bearer " + outsiderToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/conversations/roommate").header("Authorization", "Bearer " + senderToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":" + sender.getId() + "}"))
+                .andExpect(status().isBadRequest());
+        User hidden = userRepository.findByEmailIgnoreCase("outsider@example.com").orElseThrow();
+        mockMvc.perform(post("/api/conversations/roommate").header("Authorization", "Bearer " + senderToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"userId\":" + hidden.getId() + "}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/conversations/roommate").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userId\":" + receiver.getId() + "}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void messagingEndpointsRequireAuthentication() throws Exception {
         mockMvc.perform(post("/api/conversations")
                         .contentType(MediaType.APPLICATION_JSON)

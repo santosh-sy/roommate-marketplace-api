@@ -26,6 +26,7 @@ rent, room type, availability), message listers, and report listings or users.
   listing page shows a legal notice.
 - Create roommate profiles and discover other students (your own profile is
   never listed).
+- Start a direct conversation from a visible roommate profile and continue it in Messages.
 - Create roommate households (groups), then request a unit with the landlord's
   join code, or accept a landlord's invitation.
 - See current housing, manually recorded rent, and submit maintenance
@@ -199,6 +200,10 @@ JWT secrets, or real user credentials.
 idempotent schema for a new database. `db/manual-migrations/` holds the same
 changes as dated files for upgrading an existing database, and `db/README.md`
 explains the order, how to promote the first admin, and how to wipe test data.
+Roommate messaging requires the `2026-12-02-roommate-messaging.sql` migration
+on an existing database before the updated API and web application are deployed.
+It permits direct conversations without an associated listing and enforces one
+direct thread per pair of participants; existing listing conversations remain intact.
 There is no admin signup: register a normal account, then run
 `UPDATE users SET role = 'ADMIN' WHERE email = '...';`.
 

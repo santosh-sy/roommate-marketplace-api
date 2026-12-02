@@ -13,8 +13,8 @@ import jakarta.persistence.Table;
 @Table(name = "conversations")
 public class Conversation extends BaseEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "listing_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "listing_id")
     private Listing listing;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

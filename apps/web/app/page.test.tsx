@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", async () => ({
 }));
 vi.mock("@/lib/profile", () => profileMocks);
 vi.mock("@/components/roommate-profiles", () => ({
-  RoommateProfiles: () => <><h1>Find people with compatible preferences.</h1><button disabled>Connections unavailable</button></>,
+  RoommateProfiles: () => <><h1>Find people with compatible preferences.</h1><button>Message roommate</button></>,
 }));
 vi.mock("@/components/roommate-groups", () => ({
   RoommateGroups: () => <h1>My roommate groups</h1>,
@@ -163,7 +163,7 @@ describe("URL-driven workspace navigation", () => {
     authMocks.restoreSession.mockResolvedValue({ status: "authenticated", auth: authenticated });
     render(<HomePage />);
     expect(await screen.findByRole("heading", { name: "Find people with compatible preferences." })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Connections unavailable" })[0]).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Message roommate" })).toBeEnabled();
     expect(screen.queryByText(/verified manager/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/property manager workspace/i)).not.toBeInTheDocument();
 

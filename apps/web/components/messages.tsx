@@ -34,10 +34,10 @@ export function Messages({ currentUserId }: { currentUserId: number }) {
     <section aria-labelledby="messages-title">
       <p className="text-sm font-medium text-primary">Inbox</p>
       <h1 id="messages-title" className="mt-1 text-3xl font-semibold tracking-[-0.04em]">Messages</h1>
-      <p className="mb-6 mt-2 text-muted-foreground">Conversations about listings. Be careful sharing personal details and never send money to someone you have not met.</p>
+      <p className="mb-6 mt-2 text-muted-foreground">Conversations with roommates and listing owners. Be careful sharing personal details and never send money to someone you have not met.</p>
       <ErrorNotice message={conversations.error} onRetry={conversations.reload} />
       {conversations.loading && !conversations.data ? <Loading /> : list.length === 0 ? (
-        <Empty title="No conversations yet" copy="Open a listing in Homes and choose “Message the lister” to start one." />
+        <Empty title="No conversations yet" copy="Message a roommate or a listing owner to start a conversation." />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Card className="gap-1 p-2">
@@ -49,7 +49,7 @@ export function Messages({ currentUserId }: { currentUserId: number }) {
                 className={`rounded-lg px-3 py-2 text-left transition ${selectedId === c.conversationId ? "bg-primary text-primary-foreground" : "hover:bg-secondary"}`}
               >
                 <p className="truncate text-sm font-medium">{c.otherParticipant?.displayName ?? "Cribby member"}</p>
-                <p className={`truncate text-xs ${selectedId === c.conversationId ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{c.listing?.title ?? "Listing"}</p>
+                <p className={`truncate text-xs ${selectedId === c.conversationId ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{c.listing?.title ?? "Roommate conversation"}</p>
                 {c.lastMessagePreview && <p className={`truncate text-xs ${selectedId === c.conversationId ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{c.lastMessagePreview}</p>}
               </button>
             ))}
@@ -118,7 +118,7 @@ function Thread({ conversation, currentUserId, onSent }: { conversation: Convers
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
         <div>
           <p className="font-semibold">{other?.displayName ?? "Cribby member"}</p>
-          <p className="text-xs text-muted-foreground">About: {conversation.listing?.title ?? "Listing"}</p>
+          <p className="text-xs text-muted-foreground">{conversation.listing ? `About: ${conversation.listing.title}` : "Roommate conversation"}</p>
         </div>
         {other && <ReportForm target={{ reportType: "USER", reportedUserId: other.id }} subject="this person" />}
       </div>

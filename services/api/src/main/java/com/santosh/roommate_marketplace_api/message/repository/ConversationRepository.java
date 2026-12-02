@@ -9,6 +9,12 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ConversationRepository extends JpaRepository<Conversation, Long> {
+    @Query("""
+            select c from Conversation c where c.listing is null and
+              ((c.sender.id = :first and c.receiver.id = :second) or
+               (c.sender.id = :second and c.receiver.id = :first))
+            """)
+    Optional<Conversation> findDirect(@Param("first") Long first, @Param("second") Long second);
     boolean existsByListingId(Long listingId);
 
     @Query("""

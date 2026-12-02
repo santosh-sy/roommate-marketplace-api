@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ getMyRoommateProfile: vi.fn(), discoverRoommates: vi.fn(), updateMyRoommateProfile: vi.fn(), setRoommateProfileVisibility: vi.fn(), getPublicRoommateProfile: vi.fn() }));
+const messaging = vi.hoisted(() => ({ startRoommateConversation: vi.fn() }));
+vi.mock("@/lib/social", async () => ({ ...(await vi.importActual<typeof import("@/lib/social")>("@/lib/social")), ...messaging }));
 vi.mock("@/lib/roommates", async () => ({ ...(await vi.importActual<typeof import("@/lib/roommates")>("@/lib/roommates")), ...mocks }));
 import { RoommateProfiles } from "./roommate-profiles";
 
@@ -11,5 +13,14 @@ describe("roommate profiles", () => {
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
   it("loads the private owner profile and truthful empty discovery", async () => { render(<RoommateProfiles/>); expect(await screen.findByText("Taylor Student")).toBeInTheDocument(); expect(screen.getByText(/Private — only you/)).toBeInTheDocument(); expect(screen.getByText("No visible roommate profiles found")).toBeInTheDocument(); });
   it("edits and persists preferences", async () => { render(<RoommateProfiles/>); fireEvent.click(await screen.findByRole("button", { name: "Edit my profile" })); fireEvent.change(screen.getByLabelText("Public display name"), { target: { value: "Taylor Updated" } }); fireEvent.click(screen.getByRole("button", { name: "Save preferences" })); await waitFor(() => expect(mocks.updateMyRoommateProfile).toHaveBeenCalledWith(expect.objectContaining({ displayName: "Taylor Updated", budgetMin: 700, cleanlinessPreference: "VERY_TIDY" }))); expect(await screen.findByText("Taylor Updated")).toBeInTheDocument(); });
+  it("opens a roommate conversation from discovery", async () => {
+    mocks.discoverRoommates.mockResolvedValue({ content: [{ ...profile, userId: 2, displayName: "Jordan", visible: true }], page: 0, size: 12, totalElements: 1, totalPages: 1, last: true });
+    messaging.startRoommateConversation.mockResolvedValue({ conversationId: 42 });
+    render(<RoommateProfiles />);
+    fireEvent.click(await screen.findByRole("button", { name: "Message roommate" }));
+    await waitFor(() => expect(messaging.startRoommateConversation).toHaveBeenCalledWith(2));
+    await waitFor(() => expect(sessionStorage.getItem("cribby.openConversation")).toBe("42"));
+    expect(window.location.search).toContain("view=messages");
+  });
   it("shows API failures without false success", async () => { mocks.getMyRoommateProfile.mockRejectedValue(new Error("Service unavailable")); render(<RoommateProfiles/>); expect(await screen.findByRole("alert")).toHaveTextContent("Service unavailable"); expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument(); });
 });
