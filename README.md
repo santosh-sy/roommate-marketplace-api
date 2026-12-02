@@ -27,6 +27,9 @@ rent, room type, availability), message listers, and report listings or users.
 - Create roommate profiles and discover other students (your own profile is
   never listed).
 - Start a direct conversation from a visible roommate profile and continue it in Messages.
+  If the conversation service is unavailable, the interface opens a clearly
+  labeled demo chat. Demo messages remain in the current browser tab and are
+  never sent to the other person; they disappear when the tab session ends.
 - Create roommate households (groups), then request a unit with the landlord's
   join code, or accept a landlord's invitation.
 - See current housing, manually recorded rent, and submit maintenance

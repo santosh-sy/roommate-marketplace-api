@@ -10,12 +10,29 @@ import { Input } from "@/components/ui/input";
 import { Empty, ErrorNotice, Loading, useLoad } from "@/components/housing-ui";
 import { ReportForm } from "@/components/report-form";
 import { errorMessage } from "@/lib/housing";
-import { OPEN_CONVERSATION_KEY, getConversations, getMessages, sendMessage, type Conversation, type Message } from "@/lib/social";
+import { DEMO_CONVERSATION_KEY, OPEN_CONVERSATION_KEY, getConversations, getMessages, sendMessage, type Conversation, type Message } from "@/lib/social";
 
 const POLL_MS = 8000;
 
 export function Messages({ currentUserId }: { currentUserId: number }) {
   const conversations = useLoad((signal) => getConversations(signal));
+  const [demoTarget, setDemoTarget] = useState<{ userId: number; name: string } | null>(null);
+  const [demoActive, setDemoActive] = useState(false);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const raw = sessionStorage.getItem(DEMO_CONVERSATION_KEY);
+        const target = raw ? JSON.parse(raw) : null;
+        if (target?.ownerId === currentUserId && Number.isInteger(target.userId) && typeof target.name === "string") {
+          setDemoTarget(target);
+          setDemoActive(true);
+        }
+      } catch { /* A malformed demo selection is ignored. */ }
+    });
+    return () => { active = false; };
+  }, [currentUserId]);
   const [selectedId, setSelectedId] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -36,16 +53,17 @@ export function Messages({ currentUserId }: { currentUserId: number }) {
       <h1 id="messages-title" className="mt-1 text-3xl font-semibold tracking-[-0.04em]">Messages</h1>
       <p className="mb-6 mt-2 text-muted-foreground">Conversations with roommates and listing owners. Be careful sharing personal details and never send money to someone you have not met.</p>
       <ErrorNotice message={conversations.error} onRetry={conversations.reload} />
-      {conversations.loading && !conversations.data ? <Loading /> : list.length === 0 ? (
+      {conversations.loading && !conversations.data && !demoTarget ? <Loading /> : list.length === 0 && !demoTarget ? (
         <Empty title="No conversations yet" copy="Message a roommate or a listing owner to start a conversation." />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Card className="gap-1 p-2">
+            {demoTarget && <button type="button" onClick={() => { setDemoActive(true); setSelectedId(null); }} className={`rounded-lg px-3 py-2 text-left ${demoActive ? "bg-primary text-primary-foreground" : "hover:bg-secondary"}`}><p className="truncate text-sm font-medium">{demoTarget.name}</p><p className="text-xs">Demo conversation</p></button>}
             {list.map((c) => (
               <button
                 key={c.conversationId}
                 type="button"
-                onClick={() => setSelectedId(c.conversationId)}
+                onClick={() => { setDemoActive(false); setSelectedId(c.conversationId); }}
                 className={`rounded-lg px-3 py-2 text-left transition ${selectedId === c.conversationId ? "bg-primary text-primary-foreground" : "hover:bg-secondary"}`}
               >
                 <p className="truncate text-sm font-medium">{c.otherParticipant?.displayName ?? "Cribby member"}</p>
@@ -54,7 +72,9 @@ export function Messages({ currentUserId }: { currentUserId: number }) {
               </button>
             ))}
           </Card>
-          {selected ? (
+          {demoActive && demoTarget ? (
+            <DemoThread key={`${currentUserId}-${demoTarget.userId}`} target={demoTarget} currentUserId={currentUserId} />
+          ) : selected ? (
             <Thread key={selected.conversationId} conversation={selected} currentUserId={currentUserId} onSent={conversations.reload} />
           ) : (
             <Card className="items-center justify-center p-10 text-sm text-muted-foreground">Select a conversation.</Card>
@@ -63,6 +83,24 @@ export function Messages({ currentUserId }: { currentUserId: number }) {
       )}
     </section>
   );
+}
+
+function DemoThread({ target, currentUserId }: { target: { userId: number; name: string }; currentUserId: number }) {
+  const key = `cribby.demoMessages.${currentUserId}.${target.userId}`;
+  const [messages, setMessages] = useState<string[]>(() => {
+    try { const value = JSON.parse(sessionStorage.getItem(key) ?? "[]"); return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []; } catch { return []; }
+  });
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const content = String(new FormData(form).get("content") ?? "").trim();
+    if (!content) return;
+    const next = [...messages, content];
+    try { sessionStorage.setItem(key, JSON.stringify(next)); } catch { toast.error("Unable to save the demo message in this tab."); return; }
+    setMessages(next);
+    form.reset();
+  }
+  return <Card className="gap-3 p-4"><div className="border-b pb-3"><p className="font-semibold">{target.name}</p><p className="mt-1 text-sm font-medium text-primary">Demo only: messages stay in this browser tab and are not delivered.</p></div><div className="flex min-h-[240px] max-h-[420px] flex-col gap-2 overflow-y-auto" aria-live="polite">{messages.length === 0 ? <p className="text-sm text-muted-foreground">Type a message to preview the conversation.</p> : messages.map((message, index) => <p key={index} className="max-w-[80%] self-end whitespace-pre-wrap break-words rounded-2xl bg-primary px-3 py-2 text-sm text-primary-foreground">{message}</p>)}</div><form onSubmit={add} className="flex gap-2"><Input name="content" aria-label="Demo message" maxLength={3000} placeholder="Write a demo message…" required /><Button aria-label="Add demo message"><Send /></Button></form></Card>;
 }
 
 function Thread({ conversation, currentUserId, onSent }: { conversation: Conversation; currentUserId: number; onSent: () => void }) {

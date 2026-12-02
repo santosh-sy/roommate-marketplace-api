@@ -24,6 +24,7 @@ export type AdminReport = {
 };
 export type UniversityDomain = { id: number; domain: string; universityName: string; active: boolean };
 
+export const DEMO_CONVERSATION_KEY = "cribby.demoConversation";
 export const OPEN_CONVERSATION_KEY = "cribby.openConversation";
 
 const body = (value: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(value) });
